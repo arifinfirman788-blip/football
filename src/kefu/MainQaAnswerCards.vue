@@ -1,5 +1,5 @@
 <template>
-  <section v-if="hasContent" class="qa-cards">
+  <section v-if="hasContent" ref="root" class="qa-cards">
     <template v-if="cardType === 'city'">
       <section class="qa-recommend-panel qa-recommend-panel--city">
         <details v-for="(item, index) in cardData" :key="item.id || index" class="where-card">
@@ -11,7 +11,7 @@
     </template>
 
     <template v-else-if="cardType === 'area'">
-      <section class="qa-recommend-panel qa-recommend-panel--area">
+      <section class="qa-recommend-panel qa-recommend-panel--area" :class="{ 'qa-recommend-panel--direct': orderSupported }">
         <article v-for="(item, index) in paginatedAreaData" :key="item.id || areaItemKey(item, index)" class="scenic-card" :class="{ 'is-interactive': canOpen(item) }" @click="open(item)">
           <img :src="image(item)" alt="" @error="fallbackImageLoad"><span v-if="!image(item)" class="image-placeholder"></span>
           <div><b>{{ item.scenicSpotAlias || item.specialSpotName || item.scenicSpotName || item.name }}</b><p class="tags"><i v-if="item.scenicSpotScore">{{ Number(item.scenicSpotScore).toFixed(1) }}分</i><i v-for="tag in tags(item)" :key="tag">{{ tag }}</i></p><small v-if="item.openingStart || item.openingEnd">开放：{{ item.openingStart }}-{{ item.openingEnd }}</small><small>门票：{{ item.cost || item.ticketPrice || item.charging || '免费' }}　游览：{{ item.tourDurationText || item.tourDuration || '' }}</small><small>{{ item.addressDetail || item.address || item.city || '' }}</small></div>
@@ -49,7 +49,7 @@
     <template v-else-if="candidates.length">
       <section class="qa-recommend-panel qa-recommend-panel--candidate">
         <div class="candidate-strip">
-          <article v-for="(item, index) in candidates" :key="item.id || index" class="candidate-card" :class="{ 'is-interactive': canOpen(item) }" @click="open(item)">
+          <article v-for="(item, index) in filteredCandidates" :key="item.id || index" class="candidate-card" :class="{ 'is-interactive': canOpen(item) }" @click="open(item)">
             <img :src="image(item)" alt="" @error="fallbackImageLoad">
             <span class="candidate-type" :class="typeClass(item)">{{ typeLabel(item) }}</span>
             <span class="candidate-bottom"><b>{{ item.scenicSpotAlias || item.scenicSpotName || item.specialFood || item.hotelName || item.restaurantName || item.name }}</b><i>{{ candidateTag(item) }}</i><em v-if="candidatePrice(item)">¥{{ candidatePrice(item) }}起</em></span>
@@ -65,11 +65,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { hasGkhTzId } from './mainQaGkhFilter.js'
 const props = defineProps<{ cardType?: string, cardData?: any[], candidates?: any[], orderSupported?: boolean, cueText?: string, suggestions?: any[] }>()
 const emit = defineEmits<{ open: [item: any], generate: [payload: { city: boolean, items: any[] }], ask: [question: string] }>()
 const selectedCity = ref<any[]>([]); const selectedArea = ref<any[]>([])
+const root = ref<HTMLElement | null>(null)
 const cardData = computed(() => props.cardData || []); const candidates = computed(() => props.candidates || [])
 const suggestions = computed(() => props.suggestions || [])
 const hasContent = computed(() => cardData.value.length || candidates.value.length || suggestions.value.length)
@@ -117,8 +118,30 @@ function fallbackImageLoad(event: Event) {
   target.src = GENERIC_FALLBACK
 }
 const tags = (item: any) => (item?.scenicSpotTags || item?.subjectPreference || []).slice(0, 2)
-const typeLabel = (item: any) => item?.nodeType || item?.entity_type || '推荐'
-const typeClass = (item: any) => ({ '景区': 'scenic', '打卡': 'scenic', '酒店': 'hotel', '美食': 'food', '餐饮': 'food', '文娱': 'activity' }[item?.nodeType || item?.entity_type] || 'default')
+const typeLabel = (item: any) => item?.entity_type || item?.nodeType || '推荐'
+const typeClass = (item: any) => ({ '景区': 'scenic', '打卡': 'scenic', '酒店': 'hotel', '美食': 'food', '餐饮': 'food', '文娱': 'activity' }[item?.entity_type || item?.nodeType] || 'default')
+const selectedCandidateType = ref('全部')
+const candidateTypes = computed(() => [...new Set(candidates.value.map(typeLabel).filter(Boolean))])
+const filteredCandidates = computed(() => selectedCandidateType.value === '全部'
+  ? candidates.value
+  : candidates.value.filter((item) => typeLabel(item) === selectedCandidateType.value))
+watch(candidateTypes, (types) => {
+  if (selectedCandidateType.value !== '全部' && !types.includes(selectedCandidateType.value)) {
+    selectedCandidateType.value = '全部'
+  }
+})
+let candidateFilterRoot: HTMLElement | null = null
+function applyCandidateType(event: Event) {
+  const type = (event as CustomEvent<{ type?: string }>).detail?.type || '全部'
+  selectedCandidateType.value = candidateTypes.value.includes(type) ? type : '全部'
+}
+onMounted(() => {
+  candidateFilterRoot = root.value?.closest<HTMLElement>('.mainqa-answer') || null
+  const initialType = candidateFilterRoot?.dataset.mainqaCandidateType
+  if (initialType && candidateTypes.value.includes(initialType)) selectedCandidateType.value = initialType
+  candidateFilterRoot?.addEventListener('mainqa-candidate-type-change', applyCandidateType)
+})
+onBeforeUnmount(() => candidateFilterRoot?.removeEventListener('mainqa-candidate-type-change', applyCandidateType))
 const candidateTag = (item: any) => (item?.scenicSpotTags || item?.subjectPreference || [item?.district || item?.city || ''])[0] || ''
 const candidatePrice = (item: any) => item?.slowSeasonPrice || item?.cost || item?.ticketPrice || item?.price || ''
 function entitySubtitle(item: any) {
@@ -193,6 +216,18 @@ function ask(question: any) { emit('ask', questionText(question)) }
   padding: 0;
   overflow: hidden;
   background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 订购结果中的业务卡片直接展示，不再套推荐面板或聊天气泡。 */
+.qa-recommend-panel--direct {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

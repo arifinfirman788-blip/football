@@ -63,22 +63,24 @@
             </div>
           </div>
 
-          <div class="history-wrap" id="historyWrap">
-            <button class="history-toggle" type="button" data-toggle-history>
-              <i data-lucide="chevrons-up"></i>
-              <span id="historyToggleText">查看历史消息</span>
-            </button>
+          <div class="chat-control-row">
+            <div class="top-menu-toggle-wrap">
+              <button class="top-menu-toggle" type="button" data-toggle-top-menu aria-expanded="true">
+                <i class="top-menu-toggle__collapse" data-lucide="chevrons-up"></i>
+                <i class="top-menu-toggle__expand" data-lucide="chevrons-down"></i>
+                <span id="topMenuToggleText">收起顶部</span>
+              </button>
+            </div>
+            <div class="history-wrap" id="historyWrap">
+              <button class="history-toggle" type="button" data-toggle-history>
+                <span id="historyToggleText">查看历史消息</span>
+              </button>
+            </div>
           </div>
 
           <div class="chat-scroll-viewport" id="chatScrollViewport">
             <div class="chat-list" id="chatList">
-              <div class="message ai">
-                <div class="msg-avatar"><img :src="mascotUpperbody" alt="黄小西"></div>
-                <div class="msg-body">
-                  <div class="msg-meta"><span>黄小西</span><span>13:29</span></div>
-                  <div class="bubble">您好，我可以帮您查文旅订单、咨询景区门票/线路套餐/酒店民宿/文创特产，也可以了解会员积分或接入人工客服。</div>
-                </div>
-              </div>
+              <ChatTimeline ref="chatTimelineRef" :mascot="mascotUpperbody" />
             </div>
           </div>
         </section>
@@ -297,6 +299,12 @@
     body {
       height: 100%;
       overscroll-behavior-y: none;
+    }
+
+    /* Vue 需要 #root 作为挂载节点；不让它生成布局盒，使 .board 在滚动链
+       中等同于旧版 kefu/index.html 直接挂载到 body。 */
+    #root {
+      display: contents;
     }
 
     body {
@@ -565,7 +573,7 @@
     }
 
     .screen[data-panel="entry"] {
-      padding-bottom: calc(128px + env(safe-area-inset-bottom));
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -577,7 +585,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 10px 12px calc(17px + env(safe-area-inset-bottom));
+      padding: 2px 12px calc(8px + env(safe-area-inset-bottom));
       background: linear-gradient(180deg, rgba(238,247,255,0), rgba(238,247,255,.78) 28%, rgba(238,247,255,.96));
     }
 
@@ -585,7 +593,7 @@
       display: flex;
       justify-content: flex-start;
       gap: 8px;
-      padding-bottom: 9px;
+      padding-bottom: 1px;
     }
 
     .tool-pill {
@@ -823,7 +831,13 @@
     }
 
     .screen.chat-expanded .ask-panel .section-title {
-      display: none;
+      max-height: 0;
+      margin-bottom: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
     }
 
     .screen.chat-expanded .scenario-grid {
@@ -844,7 +858,7 @@
     .screen.chat-expanded .scenario-grid::-webkit-scrollbar { display: none; }
 
     .screen.chat-expanded .scenario-card {
-      flex: 0 0 auto;
+      flex: 0 0 86px;
       min-width: 86px;
       min-height: 38px;
       border-radius: 999px;
@@ -878,22 +892,63 @@
       min-width: 0;
       width: auto;
       flex: 0 1 auto;
-      display: block;
-      overflow: hidden;
+      display: flex;
+      align-items: center;
+      overflow: visible;
     }
 
     .screen.chat-expanded .scenario-card strong {
       min-height: 0;
+      padding: 1px 0;
       font-size: 11px;
-      line-height: 1;
+      line-height: 1.3;
       white-space: nowrap;
       overflow: visible;
     }
 
-    .screen.chat-expanded .history-wrap {
-      margin-top: 6px;
-      padding-top: 2px;
+    .screen.chat-expanded .chat-control-row {
+      margin-top: 4px;
     }
+
+    .chat-control-row {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin: 7px 0 4px;
+      flex: none;
+      transition: margin .32s cubic-bezier(.22, .86, .28, 1);
+    }
+
+    .top-menu-toggle-wrap {
+      display: flex;
+      justify-content: center;
+      flex: none;
+    }
+
+    .top-menu-toggle {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 0;
+      border-radius: 999px;
+      padding: 0 12px;
+      color: #6880a2;
+      background: rgba(255,255,255,.22);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.42);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .top-menu-toggle svg { width: 14px; height: 14px; }
+    .top-menu-toggle__expand { display: none; }
+    .screen.chat-expanded .top-menu-toggle__collapse { display: none; }
+    .screen.chat-expanded .top-menu-toggle__expand { display: inline-flex; }
 
     .eyebrow-row {
       margin-bottom: 8px;
@@ -1063,11 +1118,25 @@
       -webkit-backdrop-filter: blur(22px) saturate(1.18);
       position: relative;
       z-index: 3;
+      transition:
+        margin .32s cubic-bezier(.22, .86, .28, 1),
+        padding .32s cubic-bezier(.22, .86, .28, 1),
+        border-radius .32s cubic-bezier(.22, .86, .28, 1);
     }
 
     .ask-panel .section-title {
       margin-bottom: 10px;
       padding: 0 2px;
+      max-height: 28px;
+      opacity: 1;
+      overflow: hidden;
+      transform: translateY(0);
+      transition:
+        max-height .25s cubic-bezier(.22, .86, .28, 1),
+        margin .25s cubic-bezier(.22, .86, .28, 1),
+        padding .25s cubic-bezier(.22, .86, .28, 1),
+        opacity .18s ease,
+        transform .25s cubic-bezier(.22, .86, .28, 1);
     }
 
     .scenario-grid {
@@ -1081,6 +1150,10 @@
       scroll-snap-type: x mandatory;
       scrollbar-width: none;
       touch-action: pan-x;
+      transition:
+        gap .32s cubic-bezier(.22, .86, .28, 1),
+        margin .32s cubic-bezier(.22, .86, .28, 1),
+        padding .32s cubic-bezier(.22, .86, .28, 1);
     }
 
     .human-chat-active .scenario-grid {
@@ -1121,6 +1194,13 @@
         0 8px 22px rgba(98, 113, 174, .07);
       cursor: pointer;
       scroll-snap-align: start;
+      transition:
+        flex-basis .32s cubic-bezier(.22, .86, .28, 1),
+        min-width .32s cubic-bezier(.22, .86, .28, 1),
+        min-height .32s cubic-bezier(.22, .86, .28, 1),
+        padding .32s cubic-bezier(.22, .86, .28, 1),
+        border-radius .32s cubic-bezier(.22, .86, .28, 1),
+        gap .32s cubic-bezier(.22, .86, .28, 1);
     }
 
     .scenario-card::before {
@@ -1287,10 +1367,11 @@
     }
 
     .history-wrap {
-      margin: 10px 0 4px;
+      min-width: 0;
+      margin: 0;
       display: flex;
       justify-content: center;
-      flex: none;
+      flex: 0 1 auto;
     }
 
     .history-toggle {
@@ -1308,17 +1389,11 @@
       box-shadow: inset 0 1px 0 rgba(255,255,255,.42);
       font-size: 11px;
       font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
     }
 
-    .history-toggle svg {
-      width: 13px;
-      height: 13px;
-      transition: transform .18s ease;
-    }
-
-    .history-wrap.loading .history-toggle svg {
-      animation: spin .9s linear infinite;
-    }
+    .history-toggle span { overflow: hidden; text-overflow: ellipsis; }
 
     .history-inline-status {
       justify-self: center;
@@ -1397,8 +1472,6 @@
       overflow-anchor: none;
       overscroll-behavior-y: contain;
       overscroll-behavior-x: none;
-      /* Keep a constant inline size when pages have different heights. */
-      scrollbar-gutter: stable;
       padding-top: 8px;
       padding-right: 2px;
       padding-bottom: 12px;
@@ -1422,6 +1495,39 @@
       gap: 12px;
       min-height: 100%;
       transform: rotate(-180deg);
+    }
+
+    /* 每次新提问形成一个独立问答页：短答案也至少占满当前聊天视口，
+       长答案则自然向下增长。 */
+    .qa-turn {
+      box-sizing: border-box;
+      min-width: 0;
+      min-height: var(--qa-turn-viewport-height, 100%);
+      display: grid;
+      grid-auto-rows: max-content;
+      align-content: start;
+      gap: 12px;
+      transform-origin: center top;
+      animation: qa-turn-fill-in .38s cubic-bezier(.22, .86, .28, 1) both;
+      transition: min-height .32s cubic-bezier(.22, .86, .28, 1);
+    }
+
+    .qa-turn.is-complete {
+      min-height: 0;
+      animation: none;
+    }
+
+    @keyframes qa-turn-fill-in {
+      from {
+        min-height: calc(var(--qa-turn-viewport-height, 420px) * .58);
+        opacity: .24;
+        transform: translateY(22px) scale(.992);
+      }
+      to {
+        min-height: var(--qa-turn-viewport-height, 420px);
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
     }
 
     .message {
@@ -1569,15 +1675,7 @@
     }
 
     .ai .bubble.streaming::after {
-      content: "";
-      width: 6px;
-      height: 16px;
-      margin-left: 2px;
-      border-radius: 999px;
-      display: inline-block;
-      vertical-align: -3px;
-      background: rgba(47, 112, 240, .72);
-      animation: blink .9s steps(2, start) infinite;
+      display: none;
     }
 
     /* mainQA 的结构化回答：保持在 AI 气泡内，避免卡片脱离聊天时间线。 */
@@ -1590,8 +1688,30 @@
     .mainqa-think { margin: 0 0 10px; border: 1px solid rgba(65, 91, 150, .14); border-radius: 12px; background: rgba(238, 243, 255, .68); overflow: hidden; }
     .mainqa-think summary { padding: 8px 10px; color: #526586; font-size: 12px; cursor: pointer; }
     .mainqa-think-content { padding: 0 10px 10px; color: #63738f; font-size: 12px; white-space: pre-wrap; }
-    /* 问答尚未出字时用轻量状态行，不再占用一整张大 loading 卡。 */
+    /* 主问答开始实际吐字后，在最后一个字右侧保留一段均匀的低饱和尾光。 */
     .mainqa-answer.streaming::after { display: none; }
+    .mainqa-answer--typing .mainqa-text > :last-child:not(ul):not(ol)::after,
+    .mainqa-answer--typing .mainqa-text > ul:last-child > li:last-child::after,
+    .mainqa-answer--typing .mainqa-text > ol:last-child > li:last-child::after {
+      content: "";
+      width: 22px;
+      height: .58em;
+      margin-left: 2px;
+      border-radius: 999px;
+      display: inline-block;
+      vertical-align: -.02em;
+      background: linear-gradient(90deg, rgba(126, 137, 157, .2), rgba(126, 137, 157, .13) 62%, rgba(126, 137, 157, 0));
+      filter: blur(2.8px);
+      box-shadow: 2px 0 8px rgba(126, 137, 157, .12);
+      transform-origin: center;
+      will-change: opacity, transform, filter;
+      animation: mainqa-codex-tail-glow 1.2s ease-in-out infinite;
+    }
+    @keyframes mainqa-codex-tail-glow {
+      0%, 36% { opacity: .72; transform: translateX(0) scaleX(1); filter: blur(2.6px); }
+      68%, 100% { opacity: .18; transform: translateX(4px) scaleX(.88); filter: blur(3.4px); }
+    }
+    /* 问答尚未出字时用轻量状态行，不再占用一整张大 loading 卡。 */
     .mainqa-loading { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 2px 1px; color: #607396; }
     .mainqa-loading-orbit { position: relative; width: 22px; height: 22px; flex: 0 0 22px; border: 2px solid rgba(75,124,255,.16); border-top-color: #4b7cff; border-radius: 50%; animation: mainqa-spin .78s linear infinite; }
     .mainqa-loading-orbit::after { content: ""; position: absolute; right: -2px; top: 1px; width: 4px; height: 4px; border-radius: 50%; background: #8b6cff; box-shadow: 0 0 7px rgba(128,104,255,.75); }
@@ -1622,6 +1742,8 @@
     .mainqa-route-day b { display: block; color: #36568d; font-size: 12px; }
     .mainqa-route-day span { display: block; margin-top: 3px; color: #63738d; font-size: 12px; }
     .mainqa-actions, .mainqa-suggestions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .mainqa-actions--route { align-items: center; justify-content: space-between; }
+    .mainqa-actions__primary { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .mainqa-actions button, .mainqa-suggestions button, .mainqa-link { border: 1px solid rgba(61,104,208,.19); border-radius: 999px; padding: 6px 10px; color: #3562c9; background: rgba(255,255,255,.72); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; text-decoration: none; }
     .mainqa-actions [data-mainqa-route="collect"] { position: relative; overflow: hidden; border-color: transparent; color: #fff; background: linear-gradient(135deg, #6d5cff, #a35dff); box-shadow: 0 6px 14px rgba(112, 86, 240, .28); }
     .mainqa-actions [data-mainqa-route="collect"]::before { content: "✦"; margin-right: 4px; color: #ffe9a8; }
@@ -1845,10 +1967,6 @@
     @keyframes typingPulse {
       0%, 100% { opacity: .35; transform: translateY(0); }
       50% { opacity: 1; transform: translateY(-3px); }
-    }
-
-    @keyframes blink {
-      50% { opacity: 0; }
     }
 
     @keyframes spin {
@@ -3248,18 +3366,21 @@
 </style>
 
 <script setup lang="ts">
-import { createApp, onBeforeUnmount, onMounted } from "vue";
+import { createApp, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { createIcons, icons } from "lucide";
 import md5 from "crypto-js/md5";
 import wx from "weixin-js-sdk";
 import MainQaRouteMap from "./MainQaRouteMap.vue";
 import MainQaAnswerCards from "./MainQaAnswerCards.vue";
+import MainQaTypePicker from "./MainQaTypePicker.vue";
 import ItineraryPlanner from "./ItineraryPlanner.vue";
+import ChatTimeline from "./ChatTimeline.vue";
 import { buildItineraryCollectPayload } from "./itineraryPayload";
 import { filterGkhRecords, filterGkhRouteMapData, getGkhTzId, hasGkhTzId } from "./mainQaGkhFilter.js";
 
 const assetBase = `${(import.meta.env.BASE_URL || '/').replace(/\/?$/, '/')}kefu/assets/`;
 const mascotUpperbody = `${assetBase}huangxiaoxi-3d-upperbody.png`;
+const chatTimelineRef = ref<any>(null);
 const normalizeServiceBaseUrl = (value: string | undefined, fallback: string) => (value || fallback).replace(/\/+$/, "");
 const difyApiBaseUrl = normalizeServiceBaseUrl(
   import.meta.env.VITE_DIFY_API_BASE_URL,
@@ -3278,7 +3399,7 @@ const kefuApiBaseUrl = normalizeServiceBaseUrl(
 // 客服 H5 是独立工程，不能直接引用 travel-client 的别名模块，故在此保留同一份常量。
 const MAIN_QA_GKH_CONFIG = Object.freeze({
   baseUrl: difyApiBaseUrl,
-  roleCode: "gkh",
+  roleCode: import.meta.env.VITE_AI_ROLE_CODE || "gkh_new",
   platformId: "600",
   channelType: "huangxx",
   appKey: import.meta.env.VITE_AI_APP_KEY || "glswxcx_xcx_40afd4",
@@ -3340,6 +3461,8 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     const imagePreview = document.querySelector("#imagePreview");
     const imagePreviewImage = document.querySelector("#imagePreviewImage");
     const imagePreviewClose = document.querySelector("[data-close-image-preview]");
+    const topMenuToggle = document.querySelector("[data-toggle-top-menu]");
+    const topMenuToggleText = document.querySelector("#topMenuToggleText");
     const pageInitLoading = document.querySelector("#pageInitLoading");
     function finishPageInitialization() {
       pageInitLoading?.classList.add("is-hidden");
@@ -3664,7 +3787,8 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       humanHistoryLoading: false,
       historyLoadErrors: { ai: "", human: "" },
       aiStreaming: false,
-      aiAbortController: null
+      aiAbortController: null,
+      aiStreamRenderer: null
     };
 
     const serviceState = {
@@ -4426,7 +4550,6 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       });
       flowItems.forEach((item) => item.classList.toggle("active", item.dataset.screen === name));
       if (name === "entry" && serviceState.humanActive) {
-        activateChatReadingMode();
         scrollChatBottom();
       }
     }
@@ -4450,11 +4573,13 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       if (controller && chatState.aiAbortController !== controller) return;
       chatState.aiStreaming = false;
       chatState.aiAbortController = null;
+      chatState.aiStreamRenderer = null;
       updateSendButtonState();
     }
 
     function stopAiStreaming() {
       if (!chatState.aiStreaming) return false;
+      chatState.aiStreamRenderer?.stop?.();
       chatState.aiAbortController?.abort();
       return true;
     }
@@ -4680,6 +4805,53 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       return parsed;
     }
 
+    const MAIN_QA_REFERENCE_ACTIONS = new Set([
+      "roger", "question_analysis", "query_data", "answer_generation", "answer_complete",
+      "error", "stop", "gz_travel_homepage_card", "gz_dialogue_entity_info",
+      "gz_travel_homepage_text_card", "travel_itinerary_planning_args_templete",
+      "travel_itinerary_llm_response", "search_canidates_infos",
+      "travel_itinerary_planning_results", "r1_results", "shopping_info",
+      "travel_itinerary_planning_candidates", "itinerary_question_suggest",
+      "TravelOrderTool-NotSupported", "TravelOrderTool-FinalResult",
+      "TravelOrderTool-FinalResultLink", "Final Answer", "finish"
+    ]);
+
+    function mainQaActionData(raw = {}) {
+      const detail = parseMainQaData(raw?.detail);
+      return parseMainQaData(detail?.data ?? raw?.data ?? raw?.answer ?? raw?.payload);
+    }
+
+    function mainQaDataSummary(data) {
+      const candidateList = Array.isArray(data?.[0]?.candidates)
+        ? data[0].candidates
+        : (Array.isArray(data?.candidates) ? data.candidates : null);
+      return {
+        kind: Array.isArray(data) ? "array" : (data === null ? "null" : typeof data),
+        length: Array.isArray(data) ? data.length : undefined,
+        listLength: Array.isArray(data?.list) ? data.list.length : undefined,
+        candidateLength: candidateList?.length,
+        entityType: data?.entity_type || data?.[0]?.entity_type || ""
+      };
+    }
+
+    function logMainQaAction(raw, source = "sse") {
+      const action = raw?.event || raw?.action || "(unknown)";
+      const data = mainQaActionData(raw);
+      const known = MAIN_QA_REFERENCE_ACTIONS.has(action) || ["answer", "intermediate"].includes(action);
+      const logger = known ? console.groupCollapsed : console.group;
+      logger.call(console, `[MainQA][${source}] ${action}${known ? "" : " ⚠️ 未匹配 action"}`);
+      console.log("原始 action", raw);
+      console.log("解析后 data", data);
+      console.log("数据摘要", mainQaDataSummary(data));
+      console.log("进度标记", {
+        processHint: typeof data === "string" ? data : (raw?.message?.message || ""),
+        answerGenerationActive: action === "answer_generation",
+        answerFinished: ["error", "stop", "Final Answer", "finish"].includes(action),
+        hideCandidateCards: action === "stop"
+      });
+      console.groupEnd();
+    }
+
     function normalizeMainQaActionEvents(...groups) {
       const events = [];
       const collect = (value, inheritedSourceId = "") => {
@@ -4696,6 +4868,8 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
           || parsed.platChatId
           || parsed.data?.plat_chat_id
           || parsed.data?.platChatId
+          || parsed.detail?.plat_chat_id
+          || parsed.detail?.platChatId
           || inheritedSourceId;
         if (parsed.event || parsed.action) {
           events.push(sourceId && !parsed.plat_chat_id
@@ -4709,6 +4883,10 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         collect(parsed.data?.actionAnswer, sourceId);
         collect(parsed.data?.outputs?.action_answer, sourceId);
         collect(parsed.data?.outputs?.actionAnswer, sourceId);
+        collect(parsed.detail?.action_answer, sourceId);
+        collect(parsed.detail?.actionAnswer, sourceId);
+        collect(parsed.detail?.data?.action_answer, sourceId);
+        collect(parsed.detail?.data?.actionAnswer, sourceId);
       };
       groups.forEach(collect);
       return events;
@@ -4949,11 +5127,22 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       if (routeMapObserver || !window.IntersectionObserver) return routeMapObserver;
       routeMapObserver = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
           const node = entry.target;
-          routeMapObserver?.unobserve(node);
-          pendingRouteMapNodes.delete(node);
-          mountRouteMap(node);
+          if (entry.isIntersecting) {
+            pendingRouteMapNodes.delete(node);
+            mountRouteMap(node);
+            return;
+          }
+          const app = mountedRouteMapApps.get(node);
+          if (!app) return;
+          // 高德地图实例包含 Canvas、事件系统和大量内部对象。离开可视区后
+          // 立即销毁，避免浏览长历史时实例只增不减，最终触发 iOS WebContent
+          // 因内存压力被系统回收并以相同 URL 重新创建页面。
+          app.unmount();
+          mountedRouteMapApps.delete(node);
+          node.classList.add("mainqa-route-lazy-placeholder");
+          node.setAttribute("aria-label", "行程地图待加载");
+          pendingRouteMapNodes.add(node);
         });
       }, { root: chatScrollViewport, rootMargin: "120px 0px", threshold: 0.01 });
       return routeMapObserver;
@@ -4969,6 +5158,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       } catch (error) { console.warn("mainQA route map payload invalid", error); }
     }
     const mountedAnswerCardApps = new Map();
+    const mountedTypePickerApps = new Map();
     const pendingAnswerCardNodes = new Set();
     const pendingItineraryStatusNodes = new Set();
     let answerCardObserver = null;
@@ -5028,46 +5218,43 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     }
 
     function clearItineraryRouteTransition() {
-      document.querySelectorAll("[data-itinerary-transition-snapshot]").forEach((node) => node.remove());
-      document.querySelectorAll(".itinerary-transition-enter-forward,.itinerary-transition-enter-back")
-        .forEach((node) => node.classList.remove("itinerary-transition-enter-forward", "itinerary-transition-enter-back"));
+      document.querySelectorAll(".itinerary-route-fade-out,.itinerary-route-fade-in")
+        .forEach((node) => node.classList.remove("itinerary-route-fade-out", "itinerary-route-fade-in"));
     }
 
     async function nextPaint() {
       await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
     }
 
-    async function runItineraryRouteTransition(direction, update) {
+    async function runItineraryRouteTransition(_direction, update) {
       const transitionId = ++itineraryRouteTransitionId;
       clearItineraryRouteTransition();
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       const mountNode = document.querySelector("#itineraryPlannerMount");
-      // 首页与行程列表/详情共用同一套交叉渐变。行程页存在时取行程页，
-      // 否则取完整首页，而不是只对行程内部页面做动画。
       const currentPage = mountNode?.querySelector(".itinerary-overlay") || document.querySelector(".board");
-      const snapshot = !reducedMotion && currentPage?.cloneNode(true);
-      if (snapshot && mountNode?.parentElement) {
-        snapshot.dataset.itineraryTransitionSnapshot = "true";
-        snapshot.setAttribute("aria-hidden", "true");
-        mountNode.parentElement.append(snapshot);
-      }
-      await update(Boolean(snapshot));
-      if (transitionId !== itineraryRouteTransitionId) {
-        snapshot?.remove();
+      if (reducedMotion || !currentPage) {
+        await update(false);
         return;
       }
-      if (!snapshot) return;
+      const currentIsItinerary = currentPage.classList.contains("itinerary-overlay");
+      // 客服首页始终保留在行程层下面。返回首页时只淡出上层行程页，
+      // 不再让已经可见的首页重复淡入，避免出现一次亮度闪动。
+      if (currentIsItinerary) {
+        currentPage.classList.add("itinerary-route-fade-out");
+        await new Promise((resolve) => window.setTimeout(resolve, 110));
+        if (transitionId !== itineraryRouteTransitionId) return;
+      }
+      await update(true);
+      if (transitionId !== itineraryRouteTransitionId) return;
       await nextPaint();
       const nextPage = mountNode?.querySelector(".itinerary-overlay") || document.querySelector(".board");
-      if (!nextPage || transitionId !== itineraryRouteTransitionId) {
-        snapshot.remove();
-        return;
-      }
-      snapshot.classList.add(`itinerary-transition-exit-${direction}`);
-      nextPage.classList.add(`itinerary-transition-enter-${direction}`);
-      await new Promise((resolve) => window.setTimeout(resolve, 230));
-      snapshot.remove();
-      nextPage.classList.remove(`itinerary-transition-enter-${direction}`);
+      if (!nextPage) return;
+      const nextIsItinerary = nextPage.classList.contains("itinerary-overlay");
+      nextPage.classList.remove("itinerary-route-fade-out");
+      if (!nextIsItinerary) return;
+      nextPage.classList.add("itinerary-route-fade-in");
+      await new Promise((resolve) => window.setTimeout(resolve, 150));
+      nextPage.classList.remove("itinerary-route-fade-in");
     }
 
     function closeItineraryPlanner() {
@@ -5320,7 +5507,11 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         }
       });
       [...mountedRouteMapApps.entries()].forEach(([node, app]) => {
-        if (scope === node || scope.contains?.(node)) { app.unmount(); mountedRouteMapApps.delete(node); }
+        if (scope === node || scope.contains?.(node)) {
+          routeMapObserver?.unobserve(node);
+          app.unmount();
+          mountedRouteMapApps.delete(node);
+        }
       });
     }
     function mountMainQaRouteMaps(scope) {
@@ -5353,6 +5544,9 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       [...mountedAnswerCardApps.entries()].forEach(([node, app]) => {
         if (scope === node || scope.contains?.(node)) { app.unmount(); mountedAnswerCardApps.delete(node); }
       });
+      [...mountedTypePickerApps.entries()].forEach(([node, app]) => {
+        if (scope === node || scope.contains?.(node)) { app.unmount(); mountedTypePickerApps.delete(node); }
+      });
     }
     function openMainQaRecord(record) {
       const target = mainQaRecordTarget(record);
@@ -5376,6 +5570,22 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         app.mount(node); mountedAnswerCardApps.set(node, app);
       } catch (error) { console.warn("mainQA card payload invalid", error); }
     }
+    function mountMainQaTypePicker(node) {
+      if (!node || mountedTypePickerApps.has(node)) return;
+      try {
+        const props = JSON.parse(decodeURIComponent(node.dataset.mainqaTypePicker || ""));
+        const app = createApp(MainQaTypePicker, {
+          ...props,
+          onChange: (type) => {
+            const answerRoot = node.closest(".mainqa-answer");
+            if (!answerRoot) return;
+            answerRoot.dataset.mainqaCandidateType = type;
+            answerRoot.dispatchEvent(new CustomEvent("mainqa-candidate-type-change", { detail: { type } }));
+          }
+        });
+        app.mount(node); mountedTypePickerApps.set(node, app);
+      } catch (error) { console.warn("mainQA type picker payload invalid", error); }
+    }
     function mountMainQaAnswerCards(scope, options = {}) {
       if (!scope) return;
       if (!options.skipItineraryStatus) {
@@ -5387,6 +5597,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
           observer.observe(node);
         });
       }
+      scope.querySelectorAll?.("[data-mainqa-type-picker]").forEach(mountMainQaTypePicker);
       scope.querySelectorAll?.("[data-mainqa-answer-cards]").forEach((node) => {
         if (mountedAnswerCardApps.has(node) || pendingAnswerCardNodes.has(node)) return;
         const observer = getAnswerCardObserver();
@@ -5400,10 +5611,12 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     function buildMainQaAnswerState(events = []) {
       // 逐项复刻 chat-qa-item.vue 的 setData 状态转移；这里不将不同 action 粗暴合并成同一种卡片。
       const state = {
-        hint: "", candidates: [], planningCandidates: null, argsTemplate: null, mapData: null,
+        processHint: "", candidates: [], planningCandidates: null, argsTemplate: null, mapData: null,
         routeDetail: null, r1DayPlans: [], isR1: false, isRoutePlan: false, showShopping: false,
         suggestions: [], cue: "", guide: "", cardType: "", cardData: [], filteredCardData: [],
-        orderSupported: false, showMainAnswer: true, hideCards: false, selectedArea: "贵州省", checkedIds: [], answerGenerationActive: false,
+        orderSupported: false, showMainAnswer: true, selectedArea: "贵州省", checkedIds: [],
+        answerGenerationActive: false, hasReceivedAnswerGeneration: false, forceAnswerFinished: false,
+        hideCandidateCards: false, progressAction: "", searchCandidates: null, entityLink: null,
         finalAnswer: "", r1ExtractAnswer: ""
       };
       (Array.isArray(events) ? events : []).forEach((raw) => {
@@ -5411,21 +5624,38 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         // chat-qa-item.vue 的 setData 读取 detail.data。旧 mainQA 实时流同时带
         // answer 时，不能优先取 answer，否则 itinerary_question_suggest 的
         // { cue_text, questions } 会被覆盖成普通答案文本。
-        const data = parseMainQaData(raw?.data ?? raw?.answer ?? raw?.payload);
-        if (["roger", "question_analysis", "intermediate", "query_data", "answer_generation", "answer_complete", "error", "stop"].includes(action)) {
-          state.hint = typeof data === "string" ? data : (raw?.message?.message || state.hint);
+        const data = mainQaActionData(raw);
+        state.progressAction = action || state.progressAction;
+        // 与 chat-qa-item.vue 一致：intermediate 是工具调用轨迹，不应覆盖面向用户的 processHint。
+        if (["roger", "question_analysis", "query_data", "answer_generation", "answer_complete"].includes(action)) {
+          state.processHint = typeof data === "string" ? data : (raw?.message?.message || state.processHint);
         }
-        if (action === "answer_generation") state.answerGenerationActive = true;
+        if (action === "answer_generation") {
+          state.answerGenerationActive = true;
+          state.hasReceivedAnswerGeneration = true;
+        }
+        if (action === "error") {
+          const detail = parseMainQaData(raw?.detail);
+          state.processHint = detail?.message?.message || raw?.message?.message || (typeof data === "string" ? data : "回答生成失败");
+          state.forceAnswerFinished = true;
+          state.answerGenerationActive = false;
+        }
+        if (action === "stop") {
+          state.processHint = typeof data === "string" ? data : "停止输出";
+          state.forceAnswerFinished = true;
+          state.answerGenerationActive = false;
+          state.hideCandidateCards = true;
+        }
         if (action === "r1_answer_extract_llm_result" && typeof data === "string") state.r1ExtractAnswer = data;
         if (action === "answer" && typeof data === "string") state.finalAnswer = data;
-        if (action === "stop") state.hideCards = true;
         if (action === "gz_travel_homepage_card") {
           state.showMainAnswer = false;
           const list = filterGkhRecords(Array.isArray(data) ? data : (data?.list || []));
           const type = data?.entity_type || list[0]?.entity_type || "";
           state.cardData = list.map((item) => ({ ...item, checked: false, checkAble: true }));
           state.cardType = type === "启发" ? "city" : (["景区", "打卡"].includes(type) ? "area" : ({ "美食": "food", "文娱": "holiday", "酒店": "hotel", "餐饮": "restaurant" }[type] || ""));
-          const options = raw?.cardOptions || data?.cardOptions;
+          const detail = parseMainQaData(raw?.detail);
+          const options = raw?.cardOptions || detail?.cardOptions || data?.cardOptions;
           if (options) { state.selectedArea = options.selectedArea || state.selectedArea; state.checkedIds = options.checkedIds || []; }
         }
         if (action === "gz_dialogue_entity_info" && data && typeof data === "object" && hasGkhTzId(data)) state.candidates.push({ ...data, checked: false, checkAble: true });
@@ -5436,9 +5666,13 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         if (action === "travel_itinerary_llm_response" && Array.isArray(data) && data[0]) {
           state.candidates = filterGkhRecords(data[0].candidates || []); state.isRoutePlan = false;
         }
+        if (action === "search_canidates_infos") state.searchCandidates = data;
         if (action === "travel_itinerary_planning_results" && Array.isArray(data) && data[0]) {
           const item = data[0]; state.mapData = filterGkhRouteMapData(item.detail || {}); state.routeDetail = filterGkhRouteMapData(item.detail || {});
-          state.candidates = filterGkhRecords(item.candidates || []); state.isRoutePlan = Boolean(item.detail?.result?.length && state.candidates.length);
+          state.candidates = filterGkhRecords(item.candidates || []);
+          // 对齐 chat-qa-item.vue：路线是否生成成功只取决于 detail.result，
+          // 不能再依赖经过 GKH tzId 过滤后的 candidates 是否还有数据。
+          state.isRoutePlan = Boolean(item.detail?.result?.length);
         }
         if (action === "r1_results" && Array.isArray(data) && data[0]) {
           const item = data[0]; const incoming = filterGkhRecords(item.candidates || []);
@@ -5447,15 +5681,19 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
           state.r1DayPlans = filterGkhRouteMapData(item.day_plans || []); state.isR1 = true; state.isRoutePlan = Boolean(state.r1DayPlans.length);
         }
         if (action === "shopping_info" && Array.isArray(data) && data.length) state.showShopping = true;
-        if (action === "travel_itinerary_planning_candidates") state.planningCandidates = filterGkhRecords(data);
+        // 基准组件仅缓存该 action，不在这一步过滤，便于后续 action 使用完整数据。
+        if (action === "travel_itinerary_planning_candidates") state.planningCandidates = data;
         if (action === "itinerary_question_suggest") {
           const directQuestions = Array.isArray(data) && data.every((item) => typeof item === "string") ? data : null;
           const suggestionData = Array.isArray(data) ? (data[0] || {}) : (data?.data || data || {});
           state.cue = suggestionData.cue_text || suggestionData.cueText || state.cue || "";
           const questions = directQuestions || suggestionData.questions || suggestionData.question_list || suggestionData.suggestions || [];
-          state.suggestions.push(...(Array.isArray(questions) ? questions : [questions]).filter(Boolean));
+          state.suggestions = (Array.isArray(questions) ? questions : [questions]).filter(Boolean);
         }
-        if (action === "TravelOrderTool-NotSupported") state.guide = typeof data === "string" ? data : "暂不支持该订购服务";
+        if (action === "TravelOrderTool-NotSupported") {
+          state.guide = typeof data === "string" ? data : "暂不支持该订购服务";
+          state.orderSupported = false;
+        }
         if (action === "TravelOrderTool-FinalResult" && Array.isArray(data) && data.length) {
           state.showMainAnswer = false; state.orderSupported = true;
           const filteredData = filterGkhRecords(data);
@@ -5465,14 +5703,28 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
           else state.cardData = filteredData;
         }
         if (action === "TravelOrderTool-FinalResultLink") {
-          // 不渲染“景区门票订购”等底部功能入口；订购结果直接点击对应实体卡片跳转。
           state.showMainAnswer = false;
+          const item = Array.isArray(data) ? data[0] : data;
+          if (item && typeof item === "object") {
+            const [linkName, rawLink] = Object.entries(item)[0] || [];
+            state.entityLink = linkName ? {
+              linkName,
+              linkUrl: String(rawLink || "").replace("glsw-wd.enterprise.gafzcloud.com", "glsw-wd.aihuangxiaoxi.com")
+            } : null;
+            if (state.entityLink && !state.cardType && !state.cardData.length && !state.filteredCardData.length) state.cardType = "link";
+          }
+        }
+        if (action === "Final Answer" || action === "finish") {
+          state.forceAnswerFinished = true;
+          state.answerGenerationActive = false;
+          state.processHint = "";
+          if (typeof data === "string" && data && data !== "不总结") state.finalAnswer = data;
         }
       });
       state.candidates = filterGkhRecords(state.candidates);
       state.cardData = filterGkhRecords(state.cardData);
       state.filteredCardData = filterGkhRecords(state.filteredCardData);
-      if (!state.cardData.length && !state.filteredCardData.length && !state.candidates.length) state.cardType = "";
+      if (!state.cardData.length && !state.filteredCardData.length && !state.candidates.length && !state.entityLink) state.cardType = "";
       return state;
     }
 
@@ -5505,10 +5757,17 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       })));
       // 流式阶段会因每个 SSE 事件重绘回答 DOM。路线数据尚未稳定时不创建地图，
       // 避免同一张地图被卸载/初始化多次；回答完成后仅挂载一次。
-      const routeHtml = !streaming && state.isRoutePlan ? `<section class="mainqa-section"><div data-mainqa-route-map="${mapPayload}"></div><div class="mainqa-actions"><button type="button" data-mainqa-route="view" data-mainqa-itinerary="${itineraryPayload}">查看行程规划</button><button type="button" data-mainqa-route="collect" data-mainqa-itinerary="${itineraryPayload}">采纳行程</button></div></section>` : "";
-      const cards = unique(state.candidates);
+      const excludedCandidateTypes = ["支支串飞", "小车小团", "自驾", "火车", "航班"];
+      const cards = unique(state.candidates.filter((item) => !excludedCandidateTypes.includes(item?.entity_type)));
+      const candidateTypes = [...new Set(cards.map((item) => item?.entity_type || item?.nodeType || "推荐").filter(Boolean))];
+      const typePickerPayload = escapeHtml(encodeURIComponent(JSON.stringify({ types: candidateTypes })));
+      const typePickerHtml = candidateTypes.length ? `<div data-mainqa-type-picker="${typePickerPayload}"></div>` : "";
+      const routeHtml = !streaming && state.isRoutePlan ? `<section class="mainqa-section"><div data-mainqa-route-map="${mapPayload}"></div><div class="mainqa-actions mainqa-actions--route"><div class="mainqa-actions__primary"><button type="button" data-mainqa-route="view" data-mainqa-itinerary="${itineraryPayload}">查看行程规划</button><button type="button" data-mainqa-route="collect" data-mainqa-itinerary="${itineraryPayload}">采纳行程</button></div>${typePickerHtml}</div></section>` : "";
       const cardSource = state.filteredCardData.length ? state.filteredCardData : state.cardData;
-      const cardPayload = escapeHtml(encodeURIComponent(JSON.stringify({ cardType: state.cardType, cardData: cardSource, candidates: !state.isRoutePlan ? cards : [], orderSupported: state.orderSupported })));
+      const hasOrderCards = state.orderSupported && Boolean(cardSource.length) && state.cardType !== "link";
+      // chat-qa-item.vue 的 candidate-cards-block 在路线结果完成后仍展示候选横向卡片；
+      // 路线地图和 candidates 不是互斥关系。
+      const cardPayload = escapeHtml(encodeURIComponent(JSON.stringify({ cardType: state.cardType, cardData: cardSource, candidates: cards, orderSupported: state.orderSupported })));
       const normalCards = state.cardType === "city" ? cardSource.map((item, index) => `<details class="mainqa-city-card"><summary>${escapeHtml(item.shortName || item.name || `目的地${index + 1}`)}<label><input type="checkbox" value="${escapeHtml(item.shortName || item.name || "")}">选择</label></summary><p><b>推荐景点：</b>${escapeHtml(item.recommendedAttractions || "暂无")}</p><p><b>小众推荐：</b>${escapeHtml(item.nicheAttractions || "暂无")}</p><p><b>当地美食：</b>${escapeHtml(item.specialFood || "暂无")}</p></details>`).join("")
         : ["food", "holiday"].includes(state.cardType) ? `<div class="mainqa-folk-grid">${cardSource.map(mainQaFolkCardHtml).join("")}</div>`
         : ["train", "airplane", "activity"].includes(state.cardType) ? cardSource.map((item) => { const url = mainQaSafeUrl(item.url); const cls = state.cardType; const title = item.starting_name ? `${item.starting_name}${item.arriving_name ? ` - ${item.arriving_name}` : ""}` : (item.category_name ? `${item.category_name}订购` : item.entity_type); const body = `<span class="mainqa-order-title">${escapeHtml(title || "订购服务")}</span><span class="mainqa-order-meta">${escapeHtml(item.starting_date || "点击查看详情")}</span>`; return url ? `<a class="mainqa-order ${cls}" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${body}</a>` : `<div class="mainqa-order ${cls}">${body}</div>`; }).join("")
@@ -5516,17 +5775,53 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         : ["hotel", "restaurant"].includes(state.cardType) ? `<div class="mainqa-card-row">${cardSource.map(mainQaHotelCardHtml).join("")}</div>`
         : state.cardType ? `<div class="mainqa-card-row">${cardSource.map(mainQaItemHtml).join("")}</div>` : "";
       const planButton = state.cardType === "city" || (state.cardType === "area" && !state.orderSupported) ? '<div class="mainqa-actions"><button type="button" data-mainqa-generate-plan>生成路线规划</button></div>' : "";
-      const loadingText = state.hint || (state.answerGenerationActive ? "正在生成回答" : "正在理解您的问题");
-      const stage = streaming && !answer ? `<div class="mainqa-loading" role="status"><span class="mainqa-loading-orbit"></span><div class="mainqa-loading-copy"><b>${escapeHtml(loadingText)}</b><span>黄小西正在为您整理信息</span></div><span class="mainqa-loading-dots"><i></i><i></i><i></i></span></div>` : "";
-      const answerHtml = state.showMainAnswer ? formatMainQaRouteAnswer(answer || (streaming ? "" : "已收到，请继续说明您的问题。"), state.candidates) : "";
-      const shouldMountAnswerCards = !streaming && (state.cardType || (!state.isRoutePlan && cards.length));
+      // processHint 与 chat-qa-item.vue 同源：它才是后端 action 推进时的真实进度文案。
+      // answer_complete 表示后端已完成，不代表前端打字队列已追平。
+      // 可见文字仍在输出时，不提前对用户显示“回答完成”。
+      const processHint = streaming && state.progressAction === "answer_complete"
+        ? "正在整理回答..."
+        : (state.processHint || (state.answerGenerationActive ? "答案正在生成中..." : "正在理解您的问题"));
+      const stage = streaming && !state.forceAnswerFinished
+        ? `<div class="mainqa-loading ${state.hasReceivedAnswerGeneration ? "mainqa-loading--generation" : "mainqa-loading--dispatch"}" role="status" data-mainqa-progress="${escapeHtml(state.progressAction || "initial")}"><span class="mainqa-loading-orbit"></span><div class="mainqa-loading-copy"><b>${escapeHtml(processHint)}</b><span>黄小西正在为您整理信息</span></div><span class="mainqa-loading-dots"><i></i><i></i><i></i></span></div>`
+        : "";
+      // 订购结果只展示业务卡片；工具链携带的思考文本和通用答案不再形成聊天气泡。
+      const answerHtml = state.showMainAnswer && !hasOrderCards ? formatMainQaRouteAnswer(answer || (streaming ? "" : "已收到，请继续说明您的问题。"), state.candidates) : "";
+      const shouldMountAnswerCards = !streaming && (state.cardType !== "link" && (state.cardType || cards.length));
       // 与 chat-qa-item 的 outer-down 一致：只要 afterAnswerSuggest 有数据就渲染，
       // 不依赖回答结束状态，也不受 stop 时 hideCandidateCards 的影响。
       const suggestionsHtml = state.suggestions.length ? `<section class="mainqa-trip-suggest"><div>${escapeHtml(state.cue || "您可以这样问")}</div>${state.suggestions.map((question) => { const value = typeof question === "string" ? question : (question?.question || question?.title || question?.text || "继续咨询"); return `<button type="button" data-mainqa-question="${escapeHtml(value)}">${escapeHtml(value)}</button>`; }).join("")}</section>` : "";
-      const answerBlocks = state.hideCards ? "" : `${routeHtml}${shouldMountAnswerCards ? `<div data-mainqa-answer-cards="${cardPayload}"></div>` : ""}${state.guide ? `<div class="mainqa-guide">${escapeHtml(state.guide)}</div>` : ""}`;
-      const cardOnly = shouldMountAnswerCards && !stage && !think && !answerHtml && !routeHtml && !state.guide && !suggestionsHtml;
-      const className = cardOnly ? "mainqa-answer mainqa-card-answer" : `bubble${streaming ? " streaming" : ""} mainqa-answer`;
-      return `<div class="${className}">${stage}<div class="mainqa-text">${think ? `<details class="mainqa-think"><summary>深度思考</summary><div class="mainqa-think-content">${escapeHtml(think)}</div></details>` : ""}${answerHtml}</div>${answerBlocks}${suggestionsHtml}</div>`;
+      const entityLinkUrl = mainQaSafeUrl(state.entityLink?.linkUrl);
+      // 订购结果已经返回具体卡片时，卡片本身就是完整入口，不再追加
+      // “更多…请点击查看”。仅链接结果没有任何卡片时保留兜底入口。
+      const entityLinkHtml = state.entityLink && !hasOrderCards
+        ? `<div class="mainqa-guide">更多 <b>${escapeHtml(state.entityLink.linkName)}</b> 请${entityLinkUrl ? `<a class="mainqa-markdown-link" href="${escapeHtml(entityLinkUrl)}" target="_blank" rel="noopener noreferrer">点击查看</a>` : "稍后查看"}</div>`
+        : "";
+      // TravelOrderTool-NotSupported 的提示还会进入最终正常答案，避免再以黄色 guide 重复展示。
+      const answerBlocks = state.hideCandidateCards ? "" : `${routeHtml}${shouldMountAnswerCards ? `<div data-mainqa-answer-cards="${cardPayload}"></div>` : ""}${entityLinkHtml}`;
+      const cardOnly = hasOrderCards || (shouldMountAnswerCards && !stage && !think && !answerHtml && !routeHtml && !suggestionsHtml);
+      const hasVisibleStreamingText = streaming && Boolean(String(answer || "").trim());
+      const className = cardOnly ? "mainqa-answer mainqa-card-answer" : `bubble${streaming ? " streaming" : ""} mainqa-answer${hasVisibleStreamingText ? " mainqa-answer--typing" : ""}`;
+      if (!streaming) {
+        console.info("[MainQA][final-state]", {
+          actions: events.map((event) => event?.event || event?.action || "(unknown)"),
+          progress: {
+            action: state.progressAction,
+            processHint: state.processHint,
+            answerGenerationActive: state.answerGenerationActive,
+            hasReceivedAnswerGeneration: state.hasReceivedAnswerGeneration,
+            forceAnswerFinished: state.forceAnswerFinished,
+            hideCandidateCards: state.hideCandidateCards
+          },
+          candidatesBeforeDisplayFilter: state.candidates,
+          candidatesForHorizontalList: cards,
+          cardType: state.cardType,
+          cardData: cardSource,
+          planningCandidates: state.planningCandidates,
+          searchCandidates: state.searchCandidates,
+          entityLink: state.entityLink
+        });
+      }
+      return `<div class="${className}">${stage}<div class="mainqa-text">${think && !hasOrderCards ? `<details class="mainqa-think"><summary>深度思考</summary><div class="mainqa-think-content">${escapeHtml(think)}</div></details>` : ""}${answerHtml}</div>${answerBlocks}${suggestionsHtml}</div>`;
     }
 
     function formatClock(date = new Date()) {
@@ -5750,8 +6045,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
 
     function appendHumanAgentMessage(text, time = formatClock(), agentOverride = serviceState.currentAgent) {
       clearAgentReplyWatcher();
-      chatList.insertAdjacentHTML("beforeend", humanAgentMessageHtml(text, time, agentOverride));
-      const node = chatList.lastElementChild;
+      const node = appendTimelineHtml(humanAgentMessageHtml(text, time, agentOverride));
       iconRefresh();
       return node;
     }
@@ -5791,7 +6085,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       if (trackSeenKefuMessage(message.id)) return;
       const html = kefuHistoryMessageHtml(message).replaceAll(" history-loaded", "");
       if (!html) return;
-      chatList.insertAdjacentHTML("beforeend", html);
+      appendTimelineHtml(html);
     }
 
     function userImageMessageHtml(url, time = formatClock(), fallbackUrl = "") {
@@ -5925,8 +6219,10 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         time: formatClock(),
         node: null
       };
-      chatList.insertAdjacentHTML("beforeend", humanImageUploadMessageHtml(record));
-      record.node = chatList.lastElementChild;
+      appendTimelineHtml(humanImageUploadMessageHtml(record), record.unifiedKey);
+      void nextTick(() => {
+        record.node = chatList.querySelector(`[data-timeline-key="${CSS.escape(record.unifiedKey)}"]`);
+      });
       serviceState.pendingImageUploads.set(id, record);
       registerUnifiedRealtimeMessage({
         source: "human",
@@ -6118,74 +6414,216 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       imagePreviewTrigger = null;
     }
 
-    function initialAiMessageHtml() {
-      return aiMessageHtml(`<div class="bubble">您好，我可以帮您查文旅订单、咨询景区门票/线路套餐/酒店民宿/文创特产，也可以了解会员积分或接入人工客服。</div>`, "13:29");
+    function appendTimelineHtml(html, key, turnKey) {
+      return chatTimelineRef.value?.append(html, key, turnKey);
     }
 
-    function appendUser(text) {
-      chatList.insertAdjacentHTML("beforeend", userMessageHtml(text));
-      return chatList.lastElementChild;
+    function prependTimelineHtml(html, key) {
+      return chatTimelineRef.value?.prepend(html, key);
     }
 
-    function appendAi(html) {
-      chatList.insertAdjacentHTML("beforeend", aiMessageHtml(html));
-      const node = chatList.lastElementChild;
+    function appendUser(text, turnKey) {
+      return appendTimelineHtml(userMessageHtml(text), undefined, turnKey);
+    }
+
+    function appendAi(html, turnKey) {
+      const node = appendTimelineHtml(aiMessageHtml(html), undefined, turnKey);
       iconRefresh();
       return node;
     }
 
     function appendSystem(text) {
-      chatList.insertAdjacentHTML("beforeend", systemMessageHtml(text));
-      return chatList.lastElementChild;
+      return appendTimelineHtml(systemMessageHtml(text));
     }
 
-    function appendStreamingAi() {
+    function completeQaTurn(turnKey, delay = 0) {
+      if (!turnKey) return;
+      const complete = () => chatTimelineRef.value?.completeTurn(turnKey);
+      if (delay > 0) window.setTimeout(complete, delay);
+      else complete();
+    }
+
+    let streamingAutoFollowEnabled = true;
+
+    function appendStreamingAi(turnKey) {
+      // 新问答对固定从聊天视口顶部开始；流式更新不再把它拉回视觉底部。
+      streamingAutoFollowEnabled = !turnKey;
       const id = `stream-${Date.now()}`;
-      chatList.insertAdjacentHTML("beforeend", aiMessageHtml(`<div class="mainqa-stream-host" id="${id}"></div>`));
-      const host = document.getElementById(id);
+      appendTimelineHtml(aiMessageHtml(`<div class="mainqa-stream-host" id="${id}"></div>`), id, turnKey);
+      const TYPEWRITER_INTERVAL_MS = 32;
+      // 基础速度约 94 字/秒；后端完成后最多提高到约 1.5 倍，
+      // 不再用固定时限强行清空长答案。
+      const TYPEWRITER_CHARS_PER_TICK = 3;
+      const TYPEWRITER_FINAL_CHARS_PER_TICK = 4;
       let currentText = "";
+      let targetText = "";
+      let targetCharacters = [];
+      let displayedCharacterCount = 0;
       let currentEvents = [];
+      let targetEvents = [];
       let completedRenderSignature = "";
+      let typewriterFrame = 0;
+      let lastTypewriterFrameAt = 0;
+      let typewriterElapsed = 0;
+      let typewriterPauseUntil = 0;
+      let finalRequested = false;
+      let finalPromise = null;
+      let resolveFinal = null;
+      let removed = false;
       const render = (streaming) => {
-        if (!host) return;
-        unmountMainQaRouteMaps(host);
-        unmountMainQaAnswerCards(host);
-        host.innerHTML = renderMainQaAnswer(currentText, currentEvents, streaming);
-        mountMainQaRouteMaps(host);
-        mountMainQaAnswerCards(host);
-        if (!streaming) void syncMainQaItineraryCollectStatus(host);
-        iconRefresh();
-        scrollChatBottom();
+        const currentHost = document.getElementById(id);
+        const shouldFollowLatest = streamingAutoFollowEnabled && chatScrollViewport.scrollTop <= 24;
+        if (currentHost) {
+          unmountMainQaRouteMaps(currentHost);
+          unmountMainQaAnswerCards(currentHost);
+        }
+        chatTimelineRef.value?.update(
+          id,
+          aiMessageHtml(`<div class="mainqa-stream-host" id="${id}">${renderMainQaAnswer(currentText, currentEvents, streaming)}</div>`)
+        );
+        void nextTick(() => {
+          const nextHost = document.getElementById(id);
+          mountMainQaRouteMaps(nextHost);
+          mountMainQaAnswerCards(nextHost);
+          if (!streaming) void syncMainQaItineraryCollectStatus(nextHost);
+          iconRefresh();
+          if (shouldFollowLatest) scrollChatBottom();
+        });
+      };
+      const replaceTargetText = (text) => {
+        const nextText = String(text || "");
+        // 正常 SSE 的 fullText 只会增长；若网关返回修订后的最终答案，
+        // 从头重新排队，避免把两个版本拼接在一起。
+        if (currentText && !nextText.startsWith(currentText)) {
+          currentText = "";
+          displayedCharacterCount = 0;
+        }
+        targetText = nextText;
+        targetCharacters = Array.from(targetText);
+        displayedCharacterCount = Array.from(currentText).length;
+      };
+      const ensureFinalPromise = () => {
+        if (finalPromise) return finalPromise;
+        finalPromise = new Promise((resolve) => { resolveFinal = resolve; });
+        return finalPromise;
+      };
+      const completeRender = () => {
+        if (removed) {
+          resolveFinal?.(currentText);
+          resolveFinal = null;
+          return;
+        }
+        currentEvents = targetEvents;
+        const signature = `${currentText}\u0000${JSON.stringify(currentEvents)}`;
+        if (signature !== completedRenderSignature) {
+          completedRenderSignature = signature;
+          render(false);
+        }
+        resolveFinal?.(currentText);
+        resolveFinal = null;
+      };
+      const typewriterStep = (frameTime) => {
+        typewriterFrame = 0;
+        if (removed) return;
+        if (frameTime < typewriterPauseUntil) {
+          typewriterFrame = window.requestAnimationFrame(typewriterStep);
+          return;
+        }
+        const elapsed = lastTypewriterFrameAt
+          ? Math.min(TYPEWRITER_INTERVAL_MS, frameTime - lastTypewriterFrameAt)
+          : TYPEWRITER_INTERVAL_MS;
+        lastTypewriterFrameAt = frameTime;
+        typewriterElapsed += Math.max(0, elapsed);
+        if (displayedCharacterCount < targetCharacters.length) {
+          if (typewriterElapsed < TYPEWRITER_INTERVAL_MS) {
+            typewriterFrame = window.requestAnimationFrame(typewriterStep);
+            return;
+          }
+          typewriterElapsed %= TYPEWRITER_INTERVAL_MS;
+          const maxCharsThisTick = finalRequested ? TYPEWRITER_FINAL_CHARS_PER_TICK : TYPEWRITER_CHARS_PER_TICK;
+          const candidateEnd = Math.min(targetCharacters.length, displayedCharacterCount + maxCharsThisTick);
+          const candidateChars = targetCharacters.slice(displayedCharacterCount, candidateEnd);
+          // 一次最多输出到第一个标点，让停顿真正发生在语义边界。
+          const punctuationIndex = candidateChars.findIndex((char) => /[\n，、；：。！？,;:!?]/.test(char));
+          const charsThisTick = punctuationIndex >= 0 ? punctuationIndex + 1 : candidateChars.length;
+          displayedCharacterCount = Math.min(targetCharacters.length, displayedCharacterCount + charsThisTick);
+          currentText = targetCharacters.slice(0, displayedCharacterCount).join("");
+          const lastChar = targetCharacters[displayedCharacterCount - 1] || "";
+          const previousChar = targetCharacters[displayedCharacterCount - 2] || "";
+          if (lastChar === "\n") {
+            typewriterPauseUntil = frameTime + (previousChar === "\n" ? 240 : 110);
+          } else if (/[。！？.!?]/.test(lastChar)) {
+            typewriterPauseUntil = frameTime + 140;
+          } else if (/[，、；：,;:]/.test(lastChar)) {
+            typewriterPauseUntil = frameTime + 70;
+          }
+          if (displayedCharacterCount >= targetCharacters.length && finalRequested) {
+            completeRender();
+            return;
+          }
+          render(true);
+          if (displayedCharacterCount < targetCharacters.length) {
+            typewriterFrame = window.requestAnimationFrame(typewriterStep);
+          }
+          return;
+        }
+        if (finalRequested) completeRender();
+      };
+      const scheduleTypewriter = () => {
+        if (removed || typewriterFrame) return;
+        if (displayedCharacterCount >= targetCharacters.length) {
+          if (finalRequested) completeRender();
+          return;
+        }
+        lastTypewriterFrameAt = 0;
+        typewriterElapsed = 0;
+        typewriterFrame = window.requestAnimationFrame(typewriterStep);
       };
       // 请求刚发出、SSE 还没有首包时也必须先把 AI 气泡画出来；
       // 后续 setEvents / setText 只是在同一个气泡内更新阶段和答案。
       render(true);
       return {
         setText(text) {
-          currentText = text || "";
+          replaceTargetText(text);
           completedRenderSignature = "";
-          render(true);
+          scheduleTypewriter();
         },
         setEvents(events) {
-          currentEvents = Array.isArray(events) ? events : [];
+          targetEvents = Array.isArray(events) ? events : [];
+          // processHint 必须跟随 action 实时刷新。流式阶段本来就不会挂载
+          // 地图和结构化卡片，因此可以安全使用最新 events 重画进度文案。
+          // answer/finish 属于终态数据，等可见打字队列追平后再渲染；
+          // answer_complete 仍保留，用于将 processHint 切换为收尾中。
+          currentEvents = targetEvents.filter((event) => !["answer", "finish", "Final Answer"].includes(event?.event || event?.action));
           completedRenderSignature = "";
-          render(true);
+          if (!finalRequested) render(true);
         },
         finish(text, events) {
-          currentText = text || currentText || "";
-          if (events) currentEvents = events;
-          // onDone 与 streamDifyChat 的 Promise resolve 都会调用 finish；相同最终
-          // 数据不再重复重绘，避免已经挂载的地图被第二次卸载并重新初始化。
-          const signature = `${currentText}\u0000${JSON.stringify(currentEvents)}`;
-          if (signature === completedRenderSignature) return;
-          completedRenderSignature = signature;
-          render(false);
+          replaceTargetText(text || targetText || currentText);
+          if (events) targetEvents = events;
+          finalRequested = true;
+          const completion = ensureFinalPromise();
+          scheduleTypewriter();
+          return completion;
         },
         text() {
           return currentText;
         },
+        stop() {
+          replaceTargetText(currentText || "已停止生成");
+          targetEvents = currentEvents;
+          finalRequested = true;
+          const completion = ensureFinalPromise();
+          scheduleTypewriter();
+          return completion;
+        },
         remove() {
-          host?.closest(".message")?.remove();
+          removed = true;
+          window.cancelAnimationFrame(typewriterFrame);
+          typewriterFrame = 0;
+          resolveFinal?.(currentText);
+          resolveFinal = null;
+          chatTimelineRef.value?.remove(id);
         }
       };
     }
@@ -6252,10 +6690,14 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         // mainQA 原实时协议使用 action，Dify 使用 event；两个字段都必须作为直接 action 处理。
         const actionName = event.action || event.event;
         const directActionEvent = actionName && !["message", "agent_message", "workflow_finished", "message_end", "ping_pong"].includes(actionName)
-          && (Object.prototype.hasOwnProperty.call(event, "answer") || Object.prototype.hasOwnProperty.call(event, "data"))
+          && (Object.prototype.hasOwnProperty.call(event, "answer")
+            || Object.prototype.hasOwnProperty.call(event, "data")
+            || Object.prototype.hasOwnProperty.call(event, "detail")
+            || Object.prototype.hasOwnProperty.call(event, "payload"))
           ? [event] : [];
         const nextEvents = nestedActionEvents.concat(directActionEvent);
         if (nextEvents.length) {
+          nextEvents.forEach((actionEvent) => logMainQaAction(actionEvent, "sse"));
           answerEvents.push(...nextEvents);
           handlers.onEvent?.(nextEvents[nextEvents.length - 1], answerEvents);
         }
@@ -6301,16 +6743,15 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       return { streamed: true, answer: normalizedAnswer, retrieverResources, events: answerEvents };
     }
 
-    function appendTyping() {
+    function appendTyping(turnKey) {
       const id = `typing-${Date.now()}`;
-      chatList.insertAdjacentHTML("beforeend", aiMessageHtml(`<div class="bubble typing-bubble" id="${id}"><span></span><span></span><span></span></div>`));
-      scrollChatBottom();
+      appendTimelineHtml(aiMessageHtml(`<div class="bubble typing-bubble" id="${id}"><span></span><span></span><span></span></div>`), id, turnKey);
+      if (!turnKey) scrollChatBottom();
       return id;
     }
 
     function removeTyping(id) {
-      const node = document.getElementById(id);
-      if (node) node.closest(".message")?.remove();
+      chatTimelineRef.value?.remove(id);
     }
 
     function keepScreenScroll(screen, top) {
@@ -6321,10 +6762,20 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       });
     }
 
-    function setChatScrollTop(top) {
+    function setChatScrollTop(top, options = {}) {
       if (!chatList) return;
       const nextTop = Math.max(0, Number(top) || 0);
       const previousBehavior = chatScrollViewport.style.scrollBehavior;
+      if (options.smooth) {
+        chatScrollViewport.style.scrollBehavior = "smooth";
+        chatScrollViewport.scrollTop = nextTop;
+        window.setTimeout(() => {
+          if (chatScrollViewport.style.scrollBehavior === "smooth") {
+            chatScrollViewport.style.scrollBehavior = previousBehavior;
+          }
+        }, 360);
+        return;
+      }
       chatScrollViewport.style.scrollBehavior = "auto";
       chatScrollViewport.scrollTop = nextTop;
       window.requestAnimationFrame(() => {
@@ -6347,34 +6798,89 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
 
     function activateChatReadingMode() {
       entryScreen?.classList.add("chat-expanded");
+      topMenuToggle?.setAttribute("aria-expanded", "false");
+      if (topMenuToggleText) topMenuToggleText.textContent = "展开顶部";
     }
 
     function expandTopMenu() {
       entryScreen?.classList.remove("chat-expanded");
+      topMenuToggle?.setAttribute("aria-expanded", "true");
+      if (topMenuToggleText) topMenuToggleText.textContent = "收起顶部";
     }
 
-    let topMenuScrollFrame = 0;
-    let pendingTopMenuScrollTop = 0;
+    function toggleTopMenu() {
+      if (entryScreen?.classList.contains("chat-expanded")) expandTopMenu();
+      else activateChatReadingMode();
+    }
 
-    function scheduleTopMenuUpdate(currentTop) {
-      pendingTopMenuScrollTop = currentTop;
-      if (topMenuScrollFrame) return;
-      topMenuScrollFrame = window.requestAnimationFrame(() => {
-        topMenuScrollFrame = 0;
-        updateTopMenuByChatScroll(pendingTopMenuScrollTop);
+    const TOP_MENU_COLLAPSE_MS = 340;
+    let questionPresentationPending = false;
+    function collapseTopMenuBeforeQuestion() {
+      if (entryScreen?.classList.contains("chat-expanded")) {
+        updateQaTurnViewportHeight();
+        return Promise.resolve();
+      }
+      activateChatReadingMode();
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+        updateQaTurnViewportHeight();
+        return Promise.resolve();
+      }
+      const hero = entryScreen?.querySelector(".hero");
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          hero?.removeEventListener("transitionend", onTransitionEnd);
+          updateQaTurnViewportHeight();
+          resolve();
+        };
+        const onTransitionEnd = (event) => {
+          if (event.target === hero && event.propertyName === "min-height") finish();
+        };
+        hero?.addEventListener("transitionend", onTransitionEnd);
+        window.setTimeout(finish, TOP_MENU_COLLAPSE_MS + 60);
       });
     }
 
-    function updateTopMenuByChatScroll(currentTop = chatScrollViewport.scrollTop, previousTop = currentTop) {
-      if (!entryScreen || !entryScreen.classList.contains("active")) return;
-      if (currentTop > 16) {
-        activateChatReadingMode();
-        return;
-      }
+    let qaTurnSequence = 0;
+    function updateQaTurnViewportHeight() {
+      if (!chatList || !chatScrollViewport) return;
+      const style = window.getComputedStyle(chatScrollViewport);
+      const verticalPadding = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+      const height = Math.max(1, chatScrollViewport.clientHeight - verticalPadding);
+      chatList.style.setProperty("--qa-turn-viewport-height", `${height}px`);
+    }
+
+    function createQaTurn() {
+      qaTurnSequence += 1;
+      return `qa-turn-${Date.now()}-${qaTurnSequence}`;
+    }
+
+    function focusQaTurnStart(turnKey, options = {}) {
+      if (!turnKey) return;
+      const turn = chatList.querySelector(`[data-qa-turn="${CSS.escape(turnKey)}"]`);
+      if (!turn) return;
+      const chatRect = chatScrollViewport.getBoundingClientRect();
+      const turnRect = turn.getBoundingClientRect();
+      const offsetTop = turnRect.top - chatRect.top;
+      setChatScrollTop(chatScrollViewport.scrollTop - offsetTop + 8, options);
+    }
+
+    function presentQaTurn(turnKey) {
+      streamingAutoFollowEnabled = false;
+      void nextTick(() => {
+        updateQaTurnViewportHeight();
+        focusQaTurnStart(turnKey, { smooth: true });
+      });
     }
 
     function focusChatMessage(messageNode) {
       if (!messageNode) return;
+      if (typeof messageNode === "string") {
+        void nextTick(() => focusChatMessage(chatList.querySelector(`[data-timeline-key="${CSS.escape(messageNode)}"]`)));
+        return;
+      }
       window.requestAnimationFrame(() => {
         const chatRect = chatScrollViewport.getBoundingClientRect();
         const messageRect = messageNode.getBoundingClientRect();
@@ -6839,19 +7345,26 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     function startOrderConsultationFlow(options = {}) {
       chatState.orderGuidanceActive = true;
       setScreen("entry");
-      activateChatReadingMode();
       closeEmojiPanel();
       closeUploadModal();
       openOrders();
     }
 
-    function clarifyIntent(type) {
+    async function clarifyIntent(type) {
       setScreen("entry");
-      activateChatReadingMode();
+      if (questionPresentationPending) return;
+      questionPresentationPending = true;
+      try {
+        await collapseTopMenuBeforeQuestion();
+      } finally {
+        questionPresentationPending = false;
+      }
       if (type === "points") {
         chatState.orderGuidanceActive = false;
-        appendUser("积分规则");
-        const aiNode = appendAi(`
+        const turnKey = createQaTurn();
+        appendUser("积分规则", turnKey);
+        registerUnifiedRealtimeMessage({ source: "ai", role: "user", type: "text", content: "积分规则", conversationId: chatState.conversationId });
+        const answerHtml = `
           <div class="bubble">您可以直接点选下面的问题，我会按贵客荟现有规则为您说明。</div>
           ${promptList([
             { icon: "plus-circle", category: "积分获得", question: "贵客荟会员积分怎么获得？" },
@@ -6859,15 +7372,20 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
             { icon: "receipt-text", category: "积分查询", question: "贵客荟下单时在哪里查看预计获得积分？" },
             { icon: "gift", category: "活动积分", question: "贵客荟打卡送积分等活动积分规则在哪里查看？" }
           ])}
-        `);
-        focusChatMessage(aiNode);
+        `;
+        const aiNode = appendAi(answerHtml, turnKey);
+        registerUnifiedRealtimeMessage({ source: "ai", role: "ai", type: "html", content: answerHtml, conversationId: chatState.conversationId });
+        presentQaTurn(turnKey);
+        completeQaTurn(turnKey, 420);
         return;
       }
 
       if (type === "product") {
         chatState.orderGuidanceActive = false;
-        appendUser("产品咨询");
-        const aiNode = appendAi(`
+        const turnKey = createQaTurn();
+        appendUser("产品咨询", turnKey);
+        registerUnifiedRealtimeMessage({ source: "ai", role: "user", type: "text", content: "产品咨询", conversationId: chatState.conversationId });
+        const answerHtml = `
           <div class="bubble">您想了解哪类服务或商品规则？我可以先帮您说明贵客荟服务范围，以及常见文旅商品是否产生积分。</div>
           ${promptList([
             { icon: "sparkles", category: "平台服务", question: "贵客荟是什么？提供哪些服务？" },
@@ -6875,8 +7393,11 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
             { icon: "ticket", category: "餐饮门票", question: "贵客荟餐饮和景点门票消费可以获得积分吗？" },
             { icon: "plane", category: "会员积分范围", question: "贵客荟会员消费哪些产品可以获得积分？机票、火车票和电影票是否属于不积分范围？" }
           ])}
-        `);
-        focusChatMessage(aiNode);
+        `;
+        const aiNode = appendAi(answerHtml, turnKey);
+        registerUnifiedRealtimeMessage({ source: "ai", role: "ai", type: "html", content: answerHtml, conversationId: chatState.conversationId });
+        presentQaTurn(turnKey);
+        completeQaTurn(turnKey, 420);
         chatInput.placeholder = "请输入想咨询的服务或商品名称";
       }
     }
@@ -6975,19 +7496,21 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       };
     }
 
-    function renderAgentResult(result) {
+    function renderAgentResult(result, turnKey) {
       if (result.action === "human") {
         const html = `<div class="bubble">好的，正在为您准备转人工，会把当前问题摘要同步给客服。</div>`;
-        appendAi(html);
+        appendAi(html, turnKey);
         registerUnifiedRealtimeMessage({ source: "ai", role: "ai", type: "html", content: html, conversationId: chatState.conversationId });
+        completeQaTurn(turnKey, 420);
         window.setTimeout(() => openHelp(result.type, false), 360);
         return;
       }
 
       const html = result.html || `<div class="bubble">已收到，请继续说明您的问题。</div>`;
-      appendAi(html);
+      appendAi(html, turnKey);
       registerUnifiedRealtimeMessage({ source: "ai", role: "ai", type: "html", content: html, conversationId: chatState.conversationId });
-      scrollChatBottom();
+      completeQaTurn(turnKey, 420);
+      if (!turnKey) scrollChatBottom();
     }
 
     async function submitQuestion(text, source = "input", options = {}) {
@@ -7001,22 +7524,31 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         sendHumanTextMessage(question);
         return;
       }
-      if (chatState.aiStreaming && !serviceState.humanActive) return;
-
-      chatState.lastQuestion = question;
+      if (chatState.aiStreaming || questionPresentationPending) return;
 
       clearRobotHintTimer();
       closeEmojiPanel();
       closeUploadModal();
       setScreen("entry");
-      activateChatReadingMode();
+      questionPresentationPending = true;
+      try {
+        // 严格分两段：先等顶部收起完成，再插入问题并发起请求，
+        // 避免顶部高度与问答页高度同时动画造成拉扯。
+        await collapseTopMenuBeforeQuestion();
+      } finally {
+        questionPresentationPending = false;
+      }
+      if (serviceState.humanActive || chatState.aiStreaming) return;
+
+      chatState.lastQuestion = question;
+      const turnKey = createQaTurn();
 
       const imageUrl = queryType === 2 && options.attachmentUrl
         ? options.attachmentUrl
         : (isImageUrl(question) ? question : "");
       if (!options.skipUserMessage) {
         if (imageUrl) {
-          chatList.insertAdjacentHTML("beforeend", userImageMessageHtml(imageUrl));
+          appendTimelineHtml(userImageMessageHtml(imageUrl), undefined, turnKey);
           registerUnifiedRealtimeMessage({
             source: "ai",
             role: "user",
@@ -7025,23 +7557,24 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
             conversationId: chatState.conversationId
           });
         } else {
-          appendUser(question);
+          appendUser(question, turnKey);
           registerUnifiedRealtimeMessage({ source: "ai", role: "user", type: "text", content: question, conversationId: chatState.conversationId });
         }
       }
-      scrollChatBottom();
+      presentQaTurn(turnKey);
 
       const localResult = builtinAgent(question);
       if (localResult.action === "human" || localResult.localOnly) {
-        renderAgentResult(localResult);
+        renderAgentResult(localResult, turnKey);
         return;
       }
 
-      const streamBubble = difyConfig.enabled ? appendStreamingAi() : null;
-      const typingId = streamBubble ? "" : appendTyping();
+      const streamBubble = difyConfig.enabled ? appendStreamingAi(turnKey) : null;
+      const typingId = streamBubble ? "" : appendTyping(turnKey);
       const abortController = difyConfig.enabled ? new AbortController() : null;
       if (abortController) {
         chatState.aiAbortController = abortController;
+        chatState.aiStreamRenderer = streamBubble;
         chatState.aiStreaming = true;
         updateSendButtonState();
       }
@@ -7059,28 +7592,33 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
             streamBubble?.finish(fullText, metadata?.events);
           }
         }
-      ).then((result) => {
+      ).then(async (result) => {
         if (typingId) removeTyping(typingId);
         if (result.streamed) {
-          streamBubble?.finish(result.answer, result.events);
-          registerUnifiedRealtimeMessage({ source: "ai", role: "ai", type: "mainqa", content: result.answer, events: result.events || [], conversationId: chatState.conversationId });
+          const renderedAnswer = streamBubble
+            ? await streamBubble.finish(result.answer, result.events)
+            : result.answer;
+          registerUnifiedRealtimeMessage({ source: "ai", role: "ai", type: "mainqa", content: renderedAnswer, events: result.events || [], conversationId: chatState.conversationId });
+          completeQaTurn(turnKey);
           if (!serviceState.humanActive && !serviceState.queued) startRobotHintTimer();
           return;
         }
         streamBubble?.remove();
-        renderAgentResult(result);
+        renderAgentResult(result, turnKey);
         if (!serviceState.humanActive && !serviceState.queued) startRobotHintTimer();
-      }).catch((error) => {
+      }).catch(async (error) => {
         if (error?.name === "AbortError") {
           if (typingId) removeTyping(typingId);
           const stoppedText = streamBubble?.text() || "已停止生成";
-          if (streamBubble) streamBubble.finish(stoppedText);
+          if (streamBubble) await streamBubble.finish(stoppedText);
+          completeQaTurn(turnKey);
           registerUnifiedRealtimeMessage({ source: "ai", role: "ai", type: "text", content: stoppedText, conversationId: chatState.conversationId });
           return;
         }
         console.warn("agentChat failed", error);
         if (typingId) removeTyping(typingId);
-        streamBubble?.finish("当前智能问答服务暂时不可用，请稍后再试，或点击“帮助”转人工处理。");
+        if (streamBubble) await streamBubble.finish("当前智能问答服务暂时不可用，请稍后再试，或点击“帮助”转人工处理。");
+        completeQaTurn(turnKey);
         registerUnifiedRealtimeMessage({ source: "ai", role: "ai", type: "text", content: "当前智能问答服务暂时不可用，请稍后再试，或点击“帮助”转人工处理。", conversationId: chatState.conversationId });
         if (!serviceState.humanActive && !serviceState.queued) startRobotHintTimer();
       }).finally(() => {
@@ -7117,8 +7655,8 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         return;
       }
       historyToggleText.textContent = chatState.historyActivated
-        ? `上滑加载更早消息（已显示${total}条）`
-        : `上滑查看历史消息（已显示${total}条）`;
+        ? `点击加载更早消息（已显示${total}条）`
+        : `点击查看历史消息（已显示${total}条）`;
     }
 
     function renderHistoryList(conversations = []) {
@@ -7254,6 +7792,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
           }
         }, message.event, message.events, message.answer_event, message.answer?.event,
         message.answer?.events, message.data?.event, message.data?.events, message.data?.outputs?.event);
+        events.forEach((actionEvent) => logMainQaAction(actionEvent, "history"));
         const answerContent = typeof message.answer === "object"
           ? (message.answer.text || message.answer.answer || message.answer.content || "")
           : message.answer;
@@ -7386,51 +7925,97 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       return "";
     }
 
-    function unifiedHistoryTimelineHtml(messages = chatState.unifiedHistoryMessages) {
+    function unifiedHistoryMessageContainerHtml(message) {
+      return `<div data-unified-message-key="${escapeHtml(message.key)}" data-conversation-id="${escapeHtml(message.conversationId || "")}">${renderUnifiedHistoryMessage(message)}</div>`;
+    }
+
+    function unifiedHistoryTimelineEntries(messages = chatState.unifiedHistoryMessages) {
       let previous = null;
       let previousDate = "";
-      return messages.map((message) => {
-        const transition = unifiedSourceTransitionHtml(previous, message);
+      const entries = [];
+      messages.forEach((message) => {
         const date = message.timestamp ? localDateKey(new Date(message.timestamp)) : "";
-        const dateDivider = date && date !== previousDate ? historyDateDividerHtml(date) : "";
+        if (date && date !== previousDate) {
+          entries.push({ key: `date:${date}:${message.key}`, html: historyDateDividerHtml(date) });
+        }
+        const transition = unifiedSourceTransitionHtml(previous, message);
+        if (transition) {
+          entries.push({ key: `transition:${previous?.key || "start"}:${message.key}`, html: transition });
+        }
+        entries.push({ key: `message:${message.key}`, html: unifiedHistoryMessageContainerHtml(message) });
         previous = message;
         if (date) previousDate = date;
-        return `${dateDivider}${transition}<div data-unified-message-key="${escapeHtml(message.key)}" data-conversation-id="${escapeHtml(message.conversationId || "")}">${renderUnifiedHistoryMessage(message)}</div>`;
-      }).join("");
+      });
+      return entries;
     }
 
     function renderUnifiedHistoryTimeline({ preserveScroll = true } = {}) {
-      const beforeHeight = chatScrollViewport.scrollHeight;
       const beforeTop = chatScrollViewport.scrollTop;
       const wasAtBottom = beforeTop < 32;
-      unmountMainQaRouteMaps(chatList);
-      unmountMainQaAnswerCards(chatList);
-      chatList.innerHTML = chatState.unifiedHistoryMessages.length
-        ? unifiedHistoryTimelineHtml()
-        : initialAiMessageHtml();
-      for (const record of serviceState.pendingImageUploads.values()) {
-        const messageNode = [...chatList.querySelectorAll("[data-unified-message-key]")]
-          .find((node) => node.dataset.unifiedMessageKey === record.unifiedKey)
-          ?.querySelector(".message");
-        if (messageNode) record.node = messageNode;
+      if (chatState.unifiedHistoryMessages.length) {
+        chatTimelineRef.value?.replace(unifiedHistoryTimelineEntries());
+      } else {
+        chatTimelineRef.value?.clear();
       }
-      iconRefresh();
-      mountMainQaRouteMaps(chatList);
-      // 历史消息中的行程可能早已采纳。列表重绘后立即批量查询全部
-      // plat_chat_id 并恢复按钮状态，不能依赖 IntersectionObserver，
-      // 否则倒序滚动容器中的消息可能一直保持“采纳行程”。
-      mountMainQaAnswerCards(chatList, { skipItineraryStatus: true });
-      void syncMainQaItineraryCollectStatus(chatList);
-      if (preserveScroll) {
-        chatScrollViewport.scrollTop = wasAtBottom
-          ? 0
-          : beforeTop;
+      void nextTick(() => {
+        for (const record of serviceState.pendingImageUploads.values()) {
+          const messageNode = [...chatList.querySelectorAll("[data-unified-message-key]")]
+            .find((node) => node.dataset.unifiedMessageKey === record.unifiedKey)
+            ?.querySelector(".message");
+          if (messageNode) record.node = messageNode;
+        }
+        iconRefresh();
+        mountMainQaRouteMaps(chatList);
+        // 历史消息中的行程可能早已采纳。列表更新后立即恢复按钮状态。
+        mountMainQaAnswerCards(chatList, { skipItineraryStatus: true });
+        void syncMainQaItineraryCollectStatus(chatList);
+        if (preserveScroll) chatScrollViewport.scrollTop = wasAtBottom ? 0 : beforeTop;
+        imageDebug("聊天列表历史重绘完成", {
+          messages: chatState.unifiedHistoryMessages.length,
+          pendingImages: serviceState.pendingImageUploads.size,
+          scrollTop: chatScrollViewport.scrollTop,
+          preservedScroll: preserveScroll
+        });
+      });
+    }
+
+    function reconcileUnifiedHistoryTimeline({ preserveScroll = true } = {}) {
+      if (!chatState.unifiedHistoryMessages.length) {
+        renderUnifiedHistoryTimeline({ preserveScroll });
+        return;
       }
-      imageDebug("聊天列表历史重绘完成", {
-        messages: chatState.unifiedHistoryMessages.length,
-        pendingImages: serviceState.pendingImageUploads.size,
-        scrollTop: chatScrollViewport.scrollTop,
-        preservedScroll: preserveScroll
+
+      const beforeTop = chatScrollViewport.scrollTop;
+      const wasAtBottom = beforeTop < 32;
+      const existingMessageKeys = new Set(
+        [...chatList.querySelectorAll(":scope > [data-unified-message-key]")]
+          .map((node) => node.dataset.unifiedMessageKey)
+      );
+      const newMessageNodes = [];
+      chatTimelineRef.value?.replace(unifiedHistoryTimelineEntries());
+      void nextTick(() => {
+        chatList.querySelectorAll(":scope > [data-unified-message-key]").forEach((node) => {
+          if (!existingMessageKeys.has(node.dataset.unifiedMessageKey)) newMessageNodes.push(node);
+        });
+        for (const record of serviceState.pendingImageUploads.values()) {
+          const messageNode = [...chatList.querySelectorAll("[data-unified-message-key]")]
+            .find((node) => node.dataset.unifiedMessageKey === record.unifiedKey)
+            ?.querySelector(".message");
+          if (messageNode) record.node = messageNode;
+        }
+        iconRefresh();
+        newMessageNodes.forEach((node) => {
+          mountMainQaRouteMaps(node);
+          mountMainQaAnswerCards(node, { skipItineraryStatus: true });
+          void syncMainQaItineraryCollectStatus(node);
+        });
+        if (preserveScroll) chatScrollViewport.scrollTop = wasAtBottom ? 0 : beforeTop;
+        imageDebug("聊天历史增量更新完成", {
+          total: chatState.unifiedHistoryMessages.length,
+          added: newMessageNodes.length,
+          reused: existingMessageKeys.size,
+          scrollTop: chatScrollViewport.scrollTop
+        });
       });
     }
 
@@ -7536,7 +8121,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     function appendKefuConversationMessages(messages = []) {
       const unseenMessages = collectUnseenKefuMessages(messages);
       if (!unseenMessages.length) return [];
-      chatList.insertAdjacentHTML("beforeend", kefuConversationHtml(unseenMessages));
+      appendTimelineHtml(kefuConversationHtml(unseenMessages));
       normalizeHistoryDateDividers();
       iconRefresh();
       return unseenMessages;
@@ -7610,38 +8195,34 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       chatState.aiHistoryLoading = true;
       try {
         const loadedMessages = [];
-        // 用户主动打开历史后，再连续补齐剩余会话页；不在首页初始化阶段阻塞。
-        for (let pageIndex = 0; chatState.aiHistoryHasMore && pageIndex < 100; pageIndex += 1) {
-          const page = await api.queryConversations({ lastId: chatState.aiHistoryCursor });
-          const rawConversations = Array.isArray(page?.data) ? page.data : [];
-          const nextCursor = conversationCursor(rawConversations[rawConversations.length - 1]);
-          const conversations = rawConversations.filter((conversation) => {
-            const id = conversationCursor(conversation);
-            if (!id || chatState.aiHistorySeenConversationIds.has(id)) return false;
-            chatState.aiHistorySeenConversationIds.add(id);
-            return true;
-          });
+        // 一次点击只加载一页，避免连续请求几十页并反复改变聊天区高度。
+        const page = await api.queryConversations({ lastId: chatState.aiHistoryCursor });
+        const rawConversations = Array.isArray(page?.data) ? page.data : [];
+        const nextCursor = conversationCursor(rawConversations[rawConversations.length - 1]);
+        const conversations = rawConversations.filter((conversation) => {
+          const id = conversationCursor(conversation);
+          if (!id || chatState.aiHistorySeenConversationIds.has(id)) return false;
+          chatState.aiHistorySeenConversationIds.add(id);
+          return true;
+        });
 
-          chatState.conversations = [...chatState.conversations, ...conversations];
-          chatState.aiHistoryCursor = nextCursor;
-          chatState.aiHistoryHasMore = Boolean(page?.has_more && rawConversations.length && nextCursor);
-
-          if (!rawConversations.length || !nextCursor) break;
-          if (!conversations.length) {
-            console.warn("conversations pagination cursor did not return new data", { cursor: nextCursor });
-            break;
-          }
-
-          const results = await Promise.allSettled(conversations.map(queryAllAiConversationMessages));
-          results.forEach((result, index) => {
-            if (result.status !== "fulfilled") return;
-            const conversation = result.value.conversation || conversations[index] || {};
-            const messages = result.value.data?.length
-              ? result.value.data
-              : (conversation.query || conversation.answer ? [conversation] : []);
-            loadedMessages.push(...normalizeAiHistoryMessages(messages, conversation));
-          });
+        chatState.conversations = [...chatState.conversations, ...conversations];
+        chatState.aiHistoryCursor = nextCursor;
+        chatState.aiHistoryHasMore = Boolean(page?.has_more && rawConversations.length && nextCursor);
+        if (!conversations.length && rawConversations.length) {
+          console.warn("conversations pagination cursor did not return new data", { cursor: nextCursor });
+          chatState.aiHistoryHasMore = false;
         }
+
+        const results = await Promise.allSettled(conversations.map(queryAllAiConversationMessages));
+        results.forEach((result, index) => {
+          if (result.status !== "fulfilled") return;
+          const conversation = result.value.conversation || conversations[index] || {};
+          const messages = result.value.data?.length
+            ? result.value.data
+            : (conversation.query || conversation.answer ? [conversation] : []);
+          loadedMessages.push(...normalizeAiHistoryMessages(messages, conversation));
+        });
         return loadedMessages;
       } finally {
         chatState.aiHistoryLoading = false;
@@ -7654,9 +8235,8 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       chatState.historyActivated = true;
       chatState.historyLoading = true;
       historyWrap.classList.add("loading");
-      chatList.querySelector("[data-history-status]")?.remove();
-      chatList.insertAdjacentHTML("afterbegin", historyInlineStatusHtml("正在加载全部历史消息", true));
-      const beforeHeight = chatScrollViewport.scrollHeight;
+      chatTimelineRef.value?.remove("history-loading-status");
+      prependTimelineHtml(historyInlineStatusHtml("正在加载更早消息", true), "history-loading-status");
       const beforeTop = chatScrollViewport.scrollTop;
       const tasks = [];
       if (hasMoreHumanHistory()) tasks.push(loadOlderHumanHistoryMessages({ ...options, force: true }));
@@ -7666,10 +8246,10 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         results.forEach((result) => {
           if (result.status === "fulfilled") mergeUnifiedHistoryMessages(result.value || []);
         });
-        renderUnifiedHistoryTimeline();
+        reconcileUnifiedHistoryTimeline();
         chatScrollViewport.scrollTop = beforeTop;
       } finally {
-        chatList.querySelector("[data-history-status]")?.remove();
+        chatTimelineRef.value?.remove("history-loading-status");
         chatState.historyLoading = false;
         historyWrap.classList.remove("loading");
         updateHistoryToggleText();
@@ -7682,37 +8262,20 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
 
     function enableHistoryInChat() {
       if (chatState.historyActivated && isHistoryFullyLoaded()) {
-        collapseHistoryInChat();
         return;
       }
       setScreen("entry");
       closeEmojiPanel();
       closeUploadModal();
-      activateChatReadingMode();
       chatScrollViewport.classList.add("history-mode");
       chatState.historyActivated = true;
       chatState.historyArmedAt = 0;
-      lastChatScrollTop = chatScrollViewport.scrollTop;
       updateHistoryToggleText();
       loadOlderHistoryMessages({ force: true });
     }
 
-    function collapseHistoryInChat() {
-      chatList.querySelectorAll(".history-loaded, [data-history-date], [data-history-status]").forEach((node) => node.remove());
-      chatState.historyActivated = false;
-      chatState.historyLoading = false;
-      chatState.historyArmedAt = 0;
-      chatScrollViewport.classList.remove("history-mode");
-      entryScreen?.classList.remove("chat-expanded");
-      historyWrap.classList.remove("loading");
-      renderUnifiedHistoryTimeline();
-      updateHistoryToggleText();
-      iconRefresh();
-      scrollChatBottom();
-    }
-
     function resetChatMessages() {
-      chatList.innerHTML = initialAiMessageHtml();
+      chatTimelineRef.value?.clear();
       iconRefresh();
     }
 
@@ -8071,7 +8634,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       closeOrders({ preservePendingAfterOrder: true });
       setScreen("entry");
       const renderOrderCard = (footerText) => {
-        chatList.insertAdjacentHTML("beforeend", userOrderMessageHtml(order, formatClock(), { footerText }));
+        appendTimelineHtml(userOrderMessageHtml(order, formatClock(), { footerText }));
         iconRefresh();
       };
 
@@ -8186,20 +8749,15 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       serviceState.queueTotal = 0;
       serviceState.estimatedWaitSeconds = 0;
       serviceState.queueElapsedSeconds = 0;
-      chatList.querySelectorAll("[data-active-queue-card], [data-cancel-queue-card]").forEach((node) => {
-        node.closest(".message")?.remove();
-      });
+      chatTimelineRef.value?.removeContaining("data-active-queue-card");
+      chatTimelineRef.value?.removeContaining("data-cancel-queue-card");
       if (removeMessageAction) {
-        chatList.querySelectorAll("[data-queue-message-action]").forEach((node) => {
-          node.closest(".message")?.remove();
-        });
+        chatTimelineRef.value?.removeContaining("data-queue-message-action");
       }
     }
 
     function showQueueMessageAction() {
-      chatList.querySelectorAll("[data-queue-message-action]").forEach((node) => {
-        node.closest(".message")?.remove();
-      });
+      chatTimelineRef.value?.removeContaining("data-queue-message-action");
       appendAi(queueMessageActionHtml());
     }
 
@@ -8405,7 +8963,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       }
       if (packet.type === 2) {
         clearAgentReplyWatcher();
-        chatList.insertAdjacentHTML("beforeend", humanAgentImageMessageHtml(
+        appendTimelineHtml(humanAgentImageMessageHtml(
           packet.content,
           packet.createTime ? formatClock(new Date(packet.createTime)) : formatClock(),
           {
@@ -8539,7 +9097,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     }
 
     function keepQueue() {
-      chatList.querySelector("[data-cancel-queue-card]")?.closest(".message")?.remove();
+      chatTimelineRef.value?.removeContaining("data-cancel-queue-card");
       appendSystem("已继续排队，请保持当前页面");
       scrollChatBottom();
     }
@@ -8837,6 +9395,11 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
 
       if (event.target.closest("[data-toggle-history]")) {
         enableHistoryInChat();
+      }
+
+      if (event.target.closest("[data-toggle-top-menu]")) {
+        toggleTopMenu();
+        return;
       }
 
       const ratingTarget = event.target.closest("[data-rating-star]");
@@ -9159,6 +9722,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     });
 
     window.addEventListener("resize", () => {
+      updateQaTurnViewportHeight();
       if (!imagePreview?.classList.contains("open")) return;
       applyImagePreviewTransform(imagePreviewGesture);
     });
@@ -9204,77 +9768,17 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       input?.addEventListener("cancel", () => imageDebug("文件选择器cancel事件", { source: type }));
     });
 
-    let lastChatScrollTop = 0;
-
-    function activateHistoryLoadingFromScroll() {
-      if (chatState.historyActivated) return;
-      chatState.historyActivated = true;
-      chatState.historyArmedAt = 0;
-      chatScrollViewport.classList.add("history-mode");
-      updateHistoryToggleText();
-    }
-
-    function shouldLoadHistoryFromChat() {
-      const currentTop = chatScrollViewport.scrollTop;
-      const previousTop = lastChatScrollTop;
-      const isMovingTowardTop = currentTop > lastChatScrollTop;
-      // scroll 事件高频触发，合并到下一帧只处理最后一次位置，
-      // 避免同一帧内多次读写 class 造成不必要的样式计算。
-      scheduleTopMenuUpdate(currentTop);
-      lastChatScrollTop = currentTop;
-      // 聊天容器做了视觉翻转：原生 scrollTop 增大即用户向“更早消息”滚动。
-      // 到达视觉顶部后直接自动分页，不能要求用户先点击历史按钮。
-      if (isChatAtVisualTop() && isMovingTowardTop) {
-        activateHistoryLoadingFromScroll();
-        if (hasMoreUnifiedHistory()) loadOlderHistoryMessages({ force: true });
+    function suspendStreamingAutoFollow() {
+      if (chatState.aiStreaming || chatState.aiStreamRenderer) {
+        streamingAutoFollowEnabled = false;
       }
     }
 
-    let chatTouchStartY = 0;
-
-    chatScrollViewport.addEventListener("scroll", shouldLoadHistoryFromChat);
-
-    chatScrollViewport.addEventListener("wheel", (event) => {
-      // 无论历史是否已启用，回到聊天起点继续下拉都应恢复顶部区域动画。
-      if (entryScreen?.classList.contains("chat-expanded") && chatScrollViewport.scrollTop <= 2 && event.deltaY < 0 && !chatState.historyLoading) {
-        expandTopMenu();
-        return;
-      }
-      if (!chatState.historyActivated) {
-        return;
-      }
-      if (isChatAtVisualTop()) loadOlderHistoryMessages();
-    }, { passive: true });
-
-    chatScrollViewport.addEventListener("touchstart", (event) => {
-      chatTouchStartY = event.touches?.[0]?.clientY || 0;
-    }, { passive: true });
-
-    chatScrollViewport.addEventListener("touchmove", (event) => {
-      const currentY = event.touches?.[0]?.clientY || 0;
-      // 与 wheel 逻辑一致：历史自动分页后，顶部 Hero 仍可通过下拉展开。
-      if (entryScreen?.classList.contains("chat-expanded") && chatScrollViewport.scrollTop <= 2 && currentY > chatTouchStartY + 24 && !chatState.historyLoading) {
-        expandTopMenu();
-        return;
-      }
-      if (!chatState.historyActivated) {
-        return;
-      }
-      if (isChatAtVisualTop()) {
-        loadOlderHistoryMessages();
-      }
-    }, { passive: true });
-
-    chatScrollViewport.addEventListener("pointerdown", (event) => {
-      chatTouchStartY = event.clientY || 0;
-    });
-
-    chatScrollViewport.addEventListener("pointerup", (event) => {
-      if (!chatState.historyActivated) return;
-      if (isChatAtVisualTop()) {
-        loadOlderHistoryMessages();
-      }
-    });
+    // 仅观察用户是否开始操作，不取消原生事件。用户一碰聊天区，本次流式
+    // 回答就停止自动贴底，避免每个吐字帧把滚动位置抢回去。
+    chatScrollViewport.addEventListener("touchstart", suspendStreamingAutoFollow, { passive: true });
+    chatScrollViewport.addEventListener("pointerdown", suspendStreamingAutoFollow, { passive: true });
+    chatScrollViewport.addEventListener("wheel", suspendStreamingAutoFollow, { passive: true });
 
     chatInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
@@ -9282,13 +9786,6 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         sendCurrentInput();
       }
     });
-
-    const preventGestureZoom = (event) => {
-      event.preventDefault();
-    };
-
-    document.addEventListener("gesturestart", preventGestureZoom, { passive: false });
-    document.addEventListener("gesturechange", preventGestureZoom, { passive: false });
 
     (() => {
       updateTopUserInfo();

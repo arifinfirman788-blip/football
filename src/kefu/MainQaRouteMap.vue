@@ -1,5 +1,5 @@
 <template>
-  <section class="route-map" aria-label="行程地图">
+  <section class="route-map" :class="{ 'route-map--interactive': interactive }" aria-label="行程地图">
     <div ref="mapEl" class="route-map-canvas"></div>
     <div v-if="!hasRenderableMap" class="route-map-empty">暂未获取到可展示的行程坐标</div>
   </section>
@@ -9,7 +9,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 type Point = { position: [number, number], day?: string, name?: string }
-const props = defineProps<{ mapData: any, isR1?: boolean }>()
+const props = withDefaults(defineProps<{ mapData: any, isR1?: boolean, interactive?: boolean }>(), { interactive: false })
 const mapEl = ref<HTMLElement | null>(null)
 let map: any = null
 let cancelled = false
@@ -98,7 +98,7 @@ function loadAmap() {
     if (existing) { resolve(existing); return }
     ;(window as any)._AMapSecurityConfig = { securityJsCode: AMAP_SECURITY }
     const script = document.createElement('script')
-    script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(AMAP_KEY)}&plugin=AMap.ToolBar`
+    script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(AMAP_KEY)}`
     script.async = true; script.onload = () => resolve((window as any).AMap); script.onerror = reject
     document.head.appendChild(script)
   })
@@ -111,8 +111,17 @@ async function render() {
   try {
     const AMap: any = await loadAmap(); if (cancelled || !mapEl.value || !AMap) return
     const firstPoint = route.value.markers[0].position
-    map = new AMap.Map(mapEl.value, { viewMode: '2D', zoom: 11, center: firstPoint })
-    map.addControl(new AMap.ToolBar({ position: { top: '8px', left: '8px' } }))
+    map = new AMap.Map(mapEl.value, {
+      viewMode: '2D',
+      zoom: 11,
+      center: firstPoint,
+      dragEnable: props.interactive,
+      zoomEnable: props.interactive,
+      doubleClickZoom: props.interactive,
+      scrollWheel: props.interactive,
+      touchZoom: props.interactive,
+      keyboardEnable: props.interactive
+    })
     if (route.value.path.length >= 2) map.add(new AMap.Polyline({ path: route.value.path, strokeColor: '#1890FF', strokeWeight: 4, lineJoin: 'round' }))
     route.value.markers.forEach((item) => new AMap.Marker({ map, position: item.position, anchor: 'center', content: `<div class="mainqa-amap-marker"><b>${item.day || ''}</b><span>${String(item.name || '').slice(0, 4)}${String(item.name || '').length > 4 ? '…' : ''}</span></div>` }))
     map.setFitView(null, false, [24, 24, 24, 24]); await nextTick(); map.resize?.()
@@ -125,7 +134,8 @@ onBeforeUnmount(() => { cancelled = true; destroy() })
 
 <style>
 .route-map { position: relative; min-height: 160px; overflow: hidden; border-radius: 12px; background: #edf4ff; }
-.route-map-canvas { width: 100%; height: 200px; }
+.route-map-canvas { width: 100%; height: 200px; pointer-events: none; touch-action: pan-y; }
+.route-map--interactive .route-map-canvas { pointer-events: auto; touch-action: auto; }
 .route-map-empty { display: grid; min-height: 160px; place-items: center; color: #71809b; font-size: 12px; }
 .mainqa-amap-marker { width: 64px; overflow: hidden; border: 2px solid #7786fc; border-radius: 5px; background: #fff; text-align: center; font: 11px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
 .mainqa-amap-marker b { display: block; padding: 4px 3px; color: #fff; background: #7786fc; font-weight: 500; }.mainqa-amap-marker span { display: block; padding: 4px 3px; color: #233557; }

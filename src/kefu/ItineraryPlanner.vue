@@ -2,7 +2,7 @@
   <section class="itinerary-overlay" role="dialog" aria-modal="true" aria-label="行程规划">
     <header class="itinerary-header" :class="{ 'has-tabs': !!detail }">
       <button type="button" class="itinerary-header-button" aria-label="返回" @click="goBack">
-        <span>‹</span>
+        <ItineraryIcon name="ArrowLeft" :size="20" />
       </button>
       <div>
         <b>{{ detail ? detail.title || '行程规划' : '我的行程' }}</b>
@@ -28,12 +28,12 @@
           <p>从黄小西的智能规划中，开启一段贵州之旅。</p>
         </section>
         <section class="rxh-my-itinerary">
-          <header class="rxh-my-itinerary__head"><div><h2>我的行程</h2><small>EXPLORE GUIZHOU</small></div><div class="rxh-filter-row"><button type="button" @click="openMonthSelector">{{ timeDisplayText }}</button><button type="button" @click="showStatusFilter = true">{{ statusDisplayText }}</button></div></header>
+          <header class="rxh-my-itinerary__head"><div><h2>我的行程</h2><small>EXPLORE GUIZHOU</small></div><div class="rxh-filter-row"><button type="button" @click="openMonthSelector"><ItineraryIcon name="CalendarDays" :size="14" />{{ timeDisplayText }}<ItineraryIcon name="ChevronDown" :size="12" /></button><button type="button" @click="showStatusFilter = true">{{ statusDisplayText }}<ItineraryIcon name="ChevronDown" :size="12" /></button></div></header>
           <button v-for="item in filteredItineraries" :key="item.itineraryId" type="button" class="rxh-card" @click="openDetail(item)">
             <img class="rxh-card__image" :src="cover(item)" alt="">
-            <span class="rxh-card__top"><i>{{ statusText(item.status) }}</i><button type="button" aria-label="删除行程" @click.stop="deleteTrip(item)">×</button></span>
-            <span class="rxh-card__bottom"><span><b>{{ item.title || '未命名行程' }}</b><small>{{ tripDate(item) }}</small></span><em>◷ {{ item.daysCount || item.days?.length || 0 }} 天</em></span>
-            <span v-if="item.r1Flag !== 1" class="rxh-card__action" :class="{ end: item.status === 'IN_PROGRESS' }" @click.stop="toggleTrip(item)">{{ item.status === 'IN_PROGRESS' ? '结束行程' : item.status === 'COMPLETED' ? '重新开始' : '开始行程' }}</span>
+            <span class="rxh-card__top"><i>{{ statusText(item.status) }}</i><button type="button" aria-label="删除行程" @click.stop="deleteTrip(item)"><ItineraryIcon name="Trash2" :size="16" /></button></span>
+            <span class="rxh-card__bottom"><span><b>{{ item.title || '未命名行程' }}</b><small>{{ tripDate(item) }}</small></span><em><ItineraryIcon name="Clock3" :size="14" />{{ item.daysCount || item.days?.length || 0 }} 天</em></span>
+            <span v-if="item.r1Flag !== 1" class="rxh-card__action" :class="{ end: item.status === 'IN_PROGRESS' }" @click.stop="toggleTrip(item)"><ItineraryIcon :name="item.status === 'IN_PROGRESS' ? 'CircleX' : 'PlaneTakeoff'" :size="16" />{{ item.status === 'IN_PROGRESS' ? '结束行程' : item.status === 'COMPLETED' ? '重新开始' : '开始行程' }}</span>
           </button>
           <button v-if="hasMore && filteredItineraries.length" type="button" class="rxh-load-more" :disabled="loadingMore" @click="loadList(true)">{{ loadingMore ? '正在加载…' : '加载更多行程' }}</button>
           <p v-else-if="filteredItineraries.length" class="rxh-load-end">— 没有更多了 —</p>
@@ -41,47 +41,47 @@
         </section>
         <div v-if="showDateFilter" class="itinerary-sheet-mask" @click.self="closeMonthSelector">
           <section class="month-popup-content">
-            <button type="button" class="popup-all-btn" @click="setDateFilter()"><span>全部</span></button>
+            <button type="button" class="popup-all-btn" @click="setDateFilter()"><ItineraryIcon name="CalendarDays" :size="18" /><span>全部</span></button>
             <h3>选择年</h3><div class="popup-year-grid"><button v-for="year in years" :key="year" type="button" :class="{ 'popup-item-active': selectedYear === year }" @click="selectYear(year)">{{ year }}年</button></div>
             <h3>选择月</h3><div class="popup-month-grid"><button v-for="month in 12" :key="month" type="button" :class="{ 'popup-item-active': selectedMonth === month }" @click="selectMonth(month)">{{ month }}月</button></div>
           </section>
         </div>
         <div v-if="showStatusFilter" class="itinerary-sheet-mask" @click.self="showStatusFilter = false"><section class="status-popup-content"><h3>选择行程状态</h3><button v-for="option in statusOptions" :key="option.value || 'all'" type="button" :class="{ 'status-popup-item-active': selectedStatus === option.value }" @click="selectStatus(option.value)">{{ option.label }}</button></section></div>
-        <div v-if="startTripItem" class="itinerary-sheet-mask itinerary-sheet-mask--bottom" @click.self="cancelStartTrip"><section class="start-trip-popup-content"><header><span>▣</span><b>开启行程: {{ startTripItem.title }}</b><small>请选择您的出发时间，我们将为您开启行程倒计时</small></header><label>选择出发日期<input v-model="departureDate" :min="minDepartureDate" type="date"></label><footer><button type="button" @click="cancelStartTrip">取消</button><button type="button" @click="confirmStartTrip">确认开启</button></footer></section></div>
+        <div v-if="startTripItem" class="itinerary-sheet-mask itinerary-sheet-mask--bottom" @click.self="cancelStartTrip"><section class="start-trip-popup-content"><header><span><ItineraryIcon name="CalendarDays" :size="20" /></span><b>开启行程: {{ startTripItem.title }}</b><small>请选择您的出发时间，我们将为您开启行程倒计时</small></header><label>选择出发日期<input v-model="departureDate" :min="minDepartureDate" type="date"></label><footer><button type="button" @click="cancelStartTrip">取消</button><button type="button" @click="confirmStartTrip">确认开启</button></footer></section></div>
       </template>
 
       <template v-else>
         <section v-if="tab === 'overview'" class="itinerary-overview">
-          <MainQaRouteMap v-if="plannerMapData" class="rxh-route-map" :map-data="plannerMapData" />
-          <div v-else class="rxh-map-placeholder"><span>⌖</span><b>行程地图</b><small>暂无可用坐标，地图将在行程补全后展示</small></div>
-          <nav class="rxh-category-tabs"><button v-for="category in categories" :key="category" type="button" :class="{active: category === categoryFilter}" @click="categoryFilter = category">{{ category }}</button></nav>
+          <MainQaRouteMap v-if="plannerMapData" class="rxh-route-map" :map-data="plannerMapData" interactive />
+          <div v-else class="rxh-map-placeholder"><ItineraryIcon name="MapPinned" :size="28" /><b>行程地图</b><small>暂无可用坐标，地图将在行程补全后展示</small></div>
+          <nav class="rxh-category-tabs"><button v-for="category in categories" :key="category" type="button" :class="{active: category === categoryFilter}" @click="categoryFilter = category"><ItineraryIcon :name="categoryIcon(category)" :size="14" />{{ category }}</button></nav>
           <article v-for="(day, index) in filteredDays" :key="day.dayId || index" class="rxh-day-block" @click="selectDay(dayIndexOf(day))">
-            <header :style="{ backgroundImage: `url(${bgDayHeader})` }"><span>♥</span><b>Day {{ day.dayIndex || index + 1 }}</b><small><i></i>{{ formatDate(day.dayDate) }}</small></header>
+            <header :style="{ backgroundImage: `url(${bgDayHeader})` }"><span><ItineraryIcon name="Heart" :size="13" fill="currentColor" /></span><b>Day {{ day.dayIndex || index + 1 }}</b><small><ItineraryIcon name="CalendarDays" :size="12" />{{ formatDate(day.dayDate) }}</small></header>
             <em v-if="day.dayDescription" class="rxh-day-subtitle">{{ day.dayDescription }}</em>
-            <div v-for="(node, nodeIndex) in dayNodes(day)" :key="node.nodeId || nodeIndex" class="rxh-schedule-card"><time>{{ node.nodeTime || '--:--' }}</time><i></i><ItineraryNodeCard :node="node" :day-date="day.dayDate" :trip-status="detail?.status" @open="openNodeDetail" /></div>
+            <div v-for="(node, nodeIndex) in dayNodes(day)" :key="node.nodeId || nodeIndex" class="rxh-schedule-card"><time>{{ node.nodeTime || '--:--' }}</time><span class="schedule-marker"><ItineraryIcon name="MapPin" :size="11" fill="currentColor" /></span><ItineraryNodeCard :node="node" :day-date="day.dayDate" :trip-status="detail?.status" @open="openNodeDetail" /></div>
           </article>
         </section>
 
         <section v-else class="itinerary-daily">
-          <MainQaRouteMap v-if="activeDayMapData" class="rxh-route-map" :map-data="activeDayMapData" />
+          <MainQaRouteMap v-if="activeDayMapData" class="rxh-route-map" :map-data="activeDayMapData" interactive />
           <div class="itinerary-day-switcher">
             <button v-for="(day, index) in days" :key="day.dayId || index" type="button" :class="{ active: dayIndex === index }" @click="dayIndex = index"><b>{{ day.dayIndex || index + 1 }}</b><small>Day</small></button>
-            <button v-if="canEditDetail && showDailyEditing" type="button" class="day-editor-button" @click="addDay">＋</button>
-            <button v-if="canEditDetail && showDailyEditing" type="button" class="day-editor-button" :class="{ active: showDayDelete }" @click="showDayDelete = !showDayDelete">−</button>
+            <button v-if="canEditDetail && showDailyEditing" type="button" class="day-editor-button" aria-label="添加一天" @click="addDay"><ItineraryIcon name="Plus" :size="17" /></button>
+            <button v-if="canEditDetail && showDailyEditing" type="button" class="day-editor-button" :class="{ active: showDayDelete }" aria-label="删除一天" @click="showDayDelete = !showDayDelete"><ItineraryIcon name="Minus" :size="17" /></button>
           </div>
           <section v-if="activeDay" class="daily-day-section">
-            <article class="daily-header" :style="{ backgroundImage: `url(${bgDayHeader})` }"><span class="daily-header-heart">♥</span><b>Day {{ activeDay.dayIndex || dayIndex + 1 }}</b><small><i></i>{{ formatDate(activeDay.dayDate) }}</small><button v-if="canEditDetail && showDailyEditing && showDayDelete" type="button" @click="deleteDay">删除当天</button></article>
+            <article class="daily-header" :style="{ backgroundImage: `url(${bgDayHeader})` }"><span class="daily-header-heart"><ItineraryIcon name="Heart" :size="13" fill="currentColor" /></span><b>Day {{ activeDay.dayIndex || dayIndex + 1 }}</b><small><ItineraryIcon name="CalendarDays" :size="12" />{{ formatDate(activeDay.dayDate) }}</small><button v-if="canEditDetail && showDailyEditing && showDayDelete" type="button" @click="deleteDay">删除当天</button></article>
             <em v-if="activeDay.dayDescription" class="daily-day-subtitle">{{ activeDay.dayDescription }}</em>
             <ol class="itinerary-timeline">
               <li v-for="(node, index) in activeNodes" :key="node.nodeId || index">
-                <time>{{ node.nodeTime || '--:--' }}</time><span class="timeline-dot"></span>
+                <time>{{ node.nodeTime || '--:--' }}</time><span class="timeline-dot"><ItineraryIcon name="MapPin" :size="12" fill="currentColor" /></span>
                 <div class="daily-node-wrap"><ItineraryNodeCard :node="node" :day-date="activeDay?.dayDate" :trip-status="detail?.status" @open="openNodeDetail" /><button v-if="canEditDetail && showDailyEditing" type="button" class="remove-node" @click="deleteNode(node)">删除</button></div>
               </li>
             </ol>
           </section>
-          <button v-if="canEditDetail && showDailyEditing" type="button" class="add-schedule-item" @click="openNewNodeForm">＋ 添加行程节点</button>
+          <button v-if="canEditDetail && showDailyEditing" type="button" class="add-schedule-item" @click="openNewNodeForm"><ItineraryIcon name="Plus" :size="16" />添加行程节点</button>
           <div v-if="!activeNodes.length" class="itinerary-empty">当天暂无行程节点</div>
-          <div v-if="showAddNode" class="itinerary-sheet-mask itinerary-sheet-mask--bottom" @click.self="showAddNode = false"><section class="add-node-modal"><header><b>添加行程节点</b><button type="button" @click="showAddNode = false">×</button></header><div class="add-node-controls"><select v-model="newNode.nodeType"><option v-for="type in nodeTypes" :key="type">{{ type }}</option></select><input v-model="newNode.nodeTime" type="time"><select v-model="newNode.dayIndex"><option v-for="(day, index) in days" :key="day.dayId || index" :value="index">Day {{ day.dayIndex || index + 1 }}</option></select></div><input v-model.trim="newNode.name" placeholder="地点/活动名称"><textarea v-model.trim="newNode.remark" placeholder="备注说明（选填）"></textarea><p>小西提醒：手动添加的节点仅用于展示，不会触发行程通知。</p><button type="button" class="confirm-add-node" @click="addNode">确认添加</button></section></div>
+          <div v-if="showAddNode" class="itinerary-sheet-mask itinerary-sheet-mask--bottom" @click.self="showAddNode = false"><section class="add-node-modal"><header><b>添加行程节点</b><button type="button" aria-label="关闭" @click="showAddNode = false"><ItineraryIcon name="X" :size="20" /></button></header><div class="add-node-controls"><select v-model="newNode.nodeType"><option v-for="type in nodeTypes" :key="type">{{ type }}</option></select><input v-model="newNode.nodeTime" type="time"><select v-model="newNode.dayIndex"><option v-for="(day, index) in days" :key="day.dayId || index" :value="index">Day {{ day.dayIndex || index + 1 }}</option></select></div><input v-model.trim="newNode.name" placeholder="地点/活动名称"><textarea v-model.trim="newNode.remark" placeholder="备注说明（选填）"></textarea><p>小西提醒：手动添加的节点仅用于展示，不会触发行程通知。</p><button type="button" class="confirm-add-node" @click="addNode">确认添加</button></section></div>
         </section>
       </template>
     </main>
@@ -93,6 +93,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import MainQaRouteMap from './MainQaRouteMap.vue'
 import ItineraryNodeCard from './ItineraryNodeCard.vue'
+import ItineraryIcon from './ItineraryIcon.vue'
 import bgIndexTop from './assets/itinerary/bg_top-min.jpg'
 import bgDayHeader from './assets/itinerary/bg_day-min.jpg'
 
@@ -139,6 +140,8 @@ const activeDayMapData = computed(() => createMapData(activeDay.value ? [activeD
 const years = [currentYear - 1, currentYear, currentYear + 1]
 const statusOptions = [{ label: '全部状态', value: null }, { label: '待出发', value: 'PLANNED' }, { label: '进行中', value: 'IN_PROGRESS' }, { label: '已完成', value: 'COMPLETED' }]
 const categories = ['全部', '交通', '景区', '美食', '酒店', '文娱']
+const categoryIcons: Record<string, string> = { 全部: 'LayoutGrid', 交通: 'Route', 景区: 'Landmark', 美食: 'UtensilsCrossed', 酒店: 'Hotel', 文娱: 'Tickets' }
+function categoryIcon(category: string) { return categoryIcons[category] || 'CircleHelp' }
 const filteredItineraries = computed(() => itineraries.value.filter((item) => {
   if (selectedStatus.value && item.status !== selectedStatus.value) return false
   const date = String(item.startedAt || item.days?.[0]?.dayDate || '')
@@ -201,27 +204,23 @@ async function loadList(loadMore = false) {
     error.value = cause?.message || '行程加载失败，请稍后重试'
   } finally { loading.value = false; loadingMore.value = false }
 }
-async function runRouteViewTransition(direction: 'forward' | 'back', update: (fullTransition: boolean) => void | Promise<void>) {
+async function runRouteViewTransition(_direction: 'forward' | 'back', update: (fullTransition: boolean) => void | Promise<void>) {
   const transitionId = ++routeTransitionId
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
   const currentPage = document.querySelector('#itineraryPlannerMount .itinerary-overlay') as HTMLElement | null
-  const snapshot = !reducedMotion && currentPage?.cloneNode(true) as HTMLElement | undefined
-  if (!snapshot || !currentPage?.parentElement) return update(false)
+  if (reducedMotion || !currentPage) return update(false)
   routeTransitionBusy = true
-  snapshot.dataset.itineraryTransitionSnapshot = 'true'
-  snapshot.setAttribute('aria-hidden', 'true')
-  currentPage.parentElement.append(snapshot)
   try {
+    currentPage.classList.add('itinerary-view-fade-out')
+    await new Promise((resolve) => window.setTimeout(resolve, 110))
+    if (transitionId !== routeTransitionId) return
     await update(true)
     if (transitionId !== routeTransitionId) return
-    await new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())))
-    if (transitionId !== routeTransitionId) return
-    snapshot.classList.add(`itinerary-transition-exit-${direction}`)
-    currentPage.classList.add(`itinerary-transition-enter-${direction}`)
-    await new Promise((resolve) => window.setTimeout(resolve, 230))
+    currentPage.classList.remove('itinerary-view-fade-out')
+    currentPage.classList.add('itinerary-view-fade-in')
+    await new Promise((resolve) => window.setTimeout(resolve, 150))
   } finally {
-    snapshot.remove()
-    currentPage.classList.remove(`itinerary-transition-enter-${direction}`)
+    currentPage.classList.remove('itinerary-view-fade-out', 'itinerary-view-fade-in')
     if (transitionId === routeTransitionId) routeTransitionBusy = false
   }
 }
@@ -365,7 +364,7 @@ onBeforeUnmount(() => { routeTransitionId += 1; window.clearTimeout(nodeNoticeTi
 .itinerary-empty { min-height:250px; padding:0 18px; color:#0f172a; }.itinerary-empty button { border:0; border-radius:99px; margin:auto; padding:10px 22px; color:#fff; background:linear-gradient(180deg,#5a4eff,#4b37f5); font:inherit; box-shadow:0 5px 12px rgba(75,55,245,.28); }
 .day-editor-button{color:#6672c9!important;background:#f0f1ff!important}.daily-header{position:relative}.daily-header button{position:absolute;right:3px;top:8px;border:0;border-radius:6px;padding:4px 7px;color:#e05246;background:#fff0ed;font:10px inherit}.daily-node-wrap{min-width:0;position:relative}.remove-node{position:absolute;right:8px;top:7px;border:0;border-radius:4px;padding:3px 5px;color:#dd6555;background:#fff0ed;font:9px inherit}.add-schedule-item{display:block;width:calc(100% - 28px);margin:3px 14px 12px;border:1px dashed #9ba7f8;border-radius:9px;padding:11px;color:#6e76d9;background:#f8f8ff;font:12px inherit}.add-node-modal{width:100%;padding:15px 16px calc(16px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#fff}.add-node-modal header{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.add-node-modal header b{font-size:16px}.add-node-modal header button{border:0;color:#71809a;background:none;font:24px/1 sans-serif}.add-node-controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}.add-node-modal select,.add-node-modal input,.add-node-modal textarea{box-sizing:border-box;width:100%;border:1px solid #e3e8f1;border-radius:8px;margin-bottom:10px;padding:10px;color:#334155;background:#fff;font:12px inherit}.add-node-modal textarea{height:72px;resize:none}.add-node-modal p{margin:0 0 13px;color:#a58155;font-size:10px}.confirm-add-node{width:100%;border:0;border-radius:8px;padding:11px;color:#fff;background:#7786fc;font:14px inherit}
 .itinerary-summary { margin:14px; }.itinerary-tabs { position:sticky; top:0; z-index:2; margin:0; padding:11px 14px; background:linear-gradient(180deg,#f6f1ff,#fff0); }.itinerary-tabs { display:flex; justify-content:center; gap:10px; }.itinerary-tabs button { width:124px; border-radius:99px; background:#e0defd; font-size:14px; font-weight:600; }.itinerary-tabs button.active { background:#7786fc; }.itinerary-header.has-tabs{grid-template-columns:34px minmax(0,1fr) auto 34px;gap:7px}.itinerary-header-tabs{grid-column:auto!important;position:static!important;padding:0!important;gap:4px!important;background:transparent!important}.itinerary-header-tabs button{width:60px;min-height:28px;padding:5px 0;font-size:12px}.itinerary-header.has-tabs>div{padding-right:2px}
-.itinerary-overview,.itinerary-daily{padding:0 0 16px;background:#f5f5f5}.rxh-route-map,.rxh-map-placeholder { display:block; height:164px; margin:0; overflow:hidden; border-radius:0; }.itinerary-overview>.rxh-route-map,.itinerary-overview>.rxh-map-placeholder,.itinerary-daily>.rxh-route-map{width:100%;margin:0}.rxh-route-map :deep(.route-map),.rxh-route-map :deep(.route-map-canvas) { height:164px; border-radius:0; }.rxh-map-placeholder { display:grid; place-content:center; gap:4px; color:#5a70a6; background:radial-gradient(circle at 25% 25%,#d5edcf 0 8%,transparent 9%),radial-gradient(circle at 75% 70%,#bde2ff 0 13%,transparent 14%),linear-gradient(135deg,#dceff9,#e7e6f9); text-align:center; }.rxh-map-placeholder span { color:#7786fc; font-size:28px; }.rxh-map-placeholder b { font-size:13px; }.rxh-map-placeholder small { font-size:10px; }
+.itinerary-overview,.itinerary-daily{padding:0 0 16px;background:#f5f5f5}.rxh-route-map,.rxh-map-placeholder { display:block; height:246px; margin:0; overflow:hidden; border-radius:0; }.itinerary-overview>.rxh-route-map,.itinerary-overview>.rxh-map-placeholder,.itinerary-daily>.rxh-route-map{width:100%;margin:0}.rxh-route-map :deep(.route-map),.rxh-route-map :deep(.route-map-canvas) { height:246px; border-radius:0; }.rxh-map-placeholder { display:grid; place-content:center; gap:4px; color:#5a70a6; background:radial-gradient(circle at 25% 25%,#d5edcf 0 8%,transparent 9%),radial-gradient(circle at 75% 70%,#bde2ff 0 13%,transparent 14%),linear-gradient(135deg,#dceff9,#e7e6f9); text-align:center; }.rxh-map-placeholder span { color:#7786fc; font-size:28px; }.rxh-map-placeholder b { font-size:13px; }.rxh-map-placeholder small { font-size:10px; }
 .itinerary-daily .itinerary-day-switcher{position:sticky;top:0;z-index:2;align-items:center;margin:0;padding:12px 16px;gap:8px;background:#f7f8fa}.itinerary-daily .itinerary-day-switcher button{display:flex;flex:0 0 auto;align-items:center;justify-content:center;flex-direction:column;min-width:42px;height:41px;padding:8px 15px;border:.5px solid #e2e8f0;border-radius:8px;color:#0f172a;background:#fff;line-height:1}.itinerary-daily .itinerary-day-switcher button b{font-size:15px;font-weight:800;line-height:17px}.itinerary-daily .itinerary-day-switcher button small{margin-top:4px;color:#94a3b8;font-size:10px;line-height:11px}.itinerary-daily .itinerary-day-switcher button.active{border-color:#7786fc;color:#fff;background:#7786fc;box-shadow:none}.itinerary-daily .itinerary-day-switcher button.active small{color:#fff}.itinerary-daily .daily-header{min-height:58px;margin:0;padding:10px 16px;color:#1e293b;background-color:#fff;background-repeat:no-repeat;background-size:100% auto}.itinerary-daily .daily-header span{display:inline-block;margin-top:5px;padding:4px 8px;border-radius:4px;color:#475569;background:#fefae8}.itinerary-daily .itinerary-timeline{margin:0;padding:12px 16px 16px;background:#fff}.rxh-category-tabs { display:flex; gap:8px; overflow-x:auto; padding:13px 14px; background:transparent; scrollbar-width:none; }.rxh-category-tabs::-webkit-scrollbar{display:none}.rxh-category-tabs button { flex:0 0 auto; border:0; border-radius:99px; padding:7px 10px; color:#64748b; background:#f3f4f6; font:11px inherit; }.rxh-category-tabs button.active { color:#fff; background:#7786fc; }
 .rxh-day-block { margin:0; padding:0 0 16px; background:#fff; }.rxh-day-block>header { height:62px; min-height:0; box-sizing:border-box; padding:0 16px; display:grid; grid-template-columns:24px minmax(0,1fr) auto; column-gap:8px; align-items:center; color:#1e293b; background-color:#fff;background-position:center top;background-repeat:no-repeat;background-size:100% auto }.rxh-day-block>header>span { width:24px; height:24px; display:grid; place-items:center; border-radius:50%; color:#fff; background:#f87f5f; font-size:12px; }.rxh-day-block>header b { color:#333; font-size:16px; font-weight:600; }.rxh-day-block>header small { display:flex; align-items:center; gap:4px; color:#1e293b; font-size:11px; white-space:nowrap; }.rxh-day-block>header small i{width:10px;height:10px;box-sizing:border-box;border:1.4px solid currentColor;border-radius:2px}.rxh-day-block>header small i::before{content:"";display:block;margin-top:2px;border-top:1.4px solid currentColor}.rxh-day-subtitle { display:block; width:fit-content; max-width:calc(100% - 32px); box-sizing:border-box; margin:0 16px 4px; overflow:hidden; padding:6px 8px; border-radius:4px; color:#475569; background:#fefae8; font-size:11px; font-style:normal; line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }.rxh-schedule-card { position:relative; display:grid; grid-template-columns:42px 17px minmax(0,1fr); gap:7px; padding:12px 12px 0; }.rxh-schedule-card time { padding-top:4px; color:#8a96aa; font-size:10px; }.rxh-schedule-card>i { width:9px; height:9px; margin-top:5px; border:3px solid #dfe6fb; border-radius:50%; background:#7786fc; }.rxh-schedule-card>i::after { content:""; position:absolute; top:25px; width:2px; height:calc(100% - 18px); background:#e2e7f3; }.rxh-schedule-card:last-child>i::after { display:none; }.itinerary-timeline li{position:relative;grid-template-columns:42px 18px minmax(0,1fr);min-height:0;padding-bottom:12px}.itinerary-timeline li::after{content:"";position:absolute;z-index:0;top:21px;bottom:-12px;left:53px;width:2px;background:#dce5f7}.itinerary-timeline li:last-child::after{display:none}.itinerary-timeline li>*{position:relative;z-index:1}.itinerary-timeline li>.node-card{min-width:0}.timeline-dot:after{display:none}
 .daily-day-section{background:#fff}.itinerary-daily .daily-header{height:62px;min-height:0;box-sizing:border-box;margin:0;padding:0 16px;display:grid;grid-template-columns:24px minmax(0,1fr) auto;column-gap:8px;align-items:center;color:#1e293b;background-color:#fff;background-repeat:no-repeat;background-size:100% auto}.itinerary-daily .daily-header .daily-header-heart{width:24px;height:24px;display:grid!important;place-items:center;margin:0!important;padding:0!important;border-radius:50%!important;color:#fff!important;background:#f87f5f!important;font-size:12px}.itinerary-daily .daily-header b{color:#333;font-size:16px;font-weight:600}.itinerary-daily .daily-header small{display:flex;align-items:center;gap:4px;color:#1e293b;font-size:11px;white-space:nowrap}.itinerary-daily .daily-header small i{width:10px;height:10px;box-sizing:border-box;border:1.4px solid currentColor;border-radius:2px}.itinerary-daily .daily-header small i::before{content:"";display:block;margin-top:2px;border-top:1.4px solid currentColor}.daily-day-subtitle{display:block;width:fit-content;max-width:calc(100% - 32px);box-sizing:border-box;margin:0 16px 4px;overflow:hidden;padding:6px 8px;border-radius:4px;color:#475569;background:#fefae8;font-size:11px;font-style:normal;line-height:1.25;text-overflow:ellipsis;white-space:nowrap}
@@ -375,20 +374,28 @@ onBeforeUnmount(() => { routeTransitionId += 1; window.clearTimeout(nodeNoticeTi
 .itinerary-overlay{position:fixed;inset:0;box-sizing:border-box;width:100vw;width:100dvw;height:100vh;height:100dvh}
 .itinerary-header{grid-template-columns:36px minmax(0,1fr)}
 .itinerary-header.has-tabs{grid-template-columns:34px minmax(0,1fr) auto}
+
+/* 行程图标统一由真实 SVG 组件渲染，不使用字符或 CSS 伪图标。 */
+.itinerary-header-button{display:grid;place-items:center;font-size:inherit}
+.rxh-filter-row button{padding:0 9px;gap:5px}
+.rxh-filter-row button::after{display:none}
+.popup-all-btn{display:flex;align-items:center;justify-content:center;gap:6px}
+.rxh-card__top button{display:grid;place-items:center;font-size:inherit}
+.rxh-card__bottom em{display:flex;align-items:center;gap:4px}
+.rxh-card__action{display:flex;align-items:center;justify-content:center;gap:6px}
+.rxh-map-placeholder .itinerary-icon{margin:auto;color:#7786fc}
+.rxh-category-tabs button{display:inline-flex;align-items:center;gap:5px}
+.rxh-schedule-card>.schedule-marker{width:17px;height:17px;margin-top:2px;display:grid;place-items:center;color:#7786fc}
+.rxh-schedule-card>.schedule-marker::after{content:"";position:absolute;top:29px;width:2px;height:calc(100% - 22px);background:#e2e7f3}
+.rxh-schedule-card:last-child>.schedule-marker::after{display:none}
+.timeline-dot{width:18px;height:18px;margin-top:2px;border:0;display:grid;place-items:center;color:#7786fc;background:transparent}
+.add-schedule-item{display:flex;align-items:center;justify-content:center;gap:5px}
+.day-editor-button{display:grid!important;place-items:center!important}
 </style>
 
 <style>
-[data-itinerary-transition-snapshot]{position:fixed!important;z-index:91!important;inset:0!important;box-sizing:border-box;width:100vw!important;width:100dvw!important;height:100vh!important;height:100dvh!important;overflow:hidden;pointer-events:none}
-.itinerary-transition-enter-forward,
-.itinerary-transition-enter-back{position:fixed!important;z-index:92!important;inset:0!important;box-sizing:border-box;width:100vw!important;width:100dvw!important;height:100vh!important;height:100dvh!important;pointer-events:none}
-.itinerary-transition-exit-forward{animation:itinerary-page-old-forward .20s ease-out both}
-.itinerary-transition-enter-forward{animation:itinerary-page-new-forward .20s ease-out both}
-.itinerary-transition-exit-back{animation:itinerary-page-old-back .20s ease-out both}
-.itinerary-transition-enter-back{animation:itinerary-page-new-back .20s ease-out both}
-/* 真机 WebView 只做颜色/透明度交叉渐变，不再移动页面。 */
-@keyframes itinerary-page-old-forward{from{opacity:1}to{opacity:0}}
-@keyframes itinerary-page-new-forward{from{opacity:0}to{opacity:1}}
-@keyframes itinerary-page-old-back{from{opacity:1}to{opacity:0}}
-@keyframes itinerary-page-new-back{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.itinerary-transition-exit-forward,.itinerary-transition-enter-forward,.itinerary-transition-exit-back,.itinerary-transition-enter-back{animation:none}}
+.itinerary-view-fade-out,.itinerary-route-fade-out{opacity:0!important;pointer-events:none!important;transition:opacity .11s ease-out!important}
+.itinerary-view-fade-in,.itinerary-route-fade-in{pointer-events:none!important;animation:itinerary-view-fade-in .15s ease-out both}
+@keyframes itinerary-view-fade-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.itinerary-view-fade-out,.itinerary-route-fade-out{transition:none!important}.itinerary-view-fade-in,.itinerary-route-fade-in{animation:none}}
 </style>

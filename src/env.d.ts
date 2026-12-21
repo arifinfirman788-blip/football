@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_AI_APP_KEY?: string;
   readonly VITE_AI_APP_SECRET?: string;
   readonly VITE_AI_PREVIEW?: 'test' | 'production';
+  readonly VITE_AI_ROLE_CODE?: 'gkh' | 'gkh_new';
   readonly VITE_HXX_AUTH_BASE_URL?: string;
   readonly VITE_KEFU_API_BASE_URL?: string;
   readonly VITE_KEFU_WS_URL?: string;
