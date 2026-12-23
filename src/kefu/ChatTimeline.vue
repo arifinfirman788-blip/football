@@ -1,19 +1,17 @@
 <template>
-  <template v-if="entries.length">
-    <template v-for="group in groupedEntries" :key="group.key">
-      <section v-if="group.turnKey" class="qa-turn" :class="{ 'is-complete': completedTurns.has(group.turnKey) }" :data-qa-turn="group.turnKey">
-        <HtmlVNode v-for="entry in group.entries" :key="entry.key" :entry-key="entry.key" :html="entry.html" />
-      </section>
-      <HtmlVNode v-else :entry-key="group.entries[0].key" :html="group.entries[0].html" />
-    </template>
-  </template>
-  <div v-else class="message ai">
+  <div v-if="!entries.length || (entries.length === 1 && entries[0].key === 'idle-hint')" class="message ai">
     <div class="msg-avatar"><img :src="mascot" alt="黄小西"></div>
     <div class="msg-body">
       <div class="msg-meta"><span>黄小西</span><span>13:29</span></div>
       <div class="bubble">您好，我可以帮您查文旅订单、咨询景区门票/线路套餐/酒店民宿/文创特产，也可以了解会员积分或接入人工客服。</div>
     </div>
   </div>
+  <template v-for="group in groupedEntries" :key="group.key">
+    <section v-if="group.turnKey" class="qa-turn" :class="{ 'is-complete': completedTurns.has(group.turnKey) }" :data-qa-turn="group.turnKey">
+      <HtmlVNode v-for="entry in group.entries" :key="entry.key" :entry-key="entry.key" :html="entry.html" />
+    </section>
+    <HtmlVNode v-else :entry-key="group.entries[0].key" :html="group.entries[0].html" />
+  </template>
 </template>
 
 <script setup lang="ts">

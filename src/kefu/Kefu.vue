@@ -324,8 +324,9 @@
         linear-gradient(135deg, #f6fbff 0%, #edf6ff 48%, #f8f5ff 100%);
     }
 
-    .page-init-loading { position: fixed; z-index: 10020; inset: 0; display: grid; place-items: center; padding: 24px; color: #334d78; background: rgba(244,250,255,.84); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); opacity: 1; visibility: visible; transition: opacity .22s ease, visibility .22s ease; }
+    .page-init-loading { position: fixed; z-index: 10020; inset: 0; display: grid; place-items: center; padding: 24px; color: #334d78; background: #f4faff; opacity: 1; visibility: visible; transition: opacity .22s ease, visibility .22s ease; }
     .page-init-loading.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .page-init-loading.is-hidden .page-init-loading__orbit { animation: none; }
     .page-init-loading__panel { display: grid; justify-items: center; gap: 8px; min-width: 166px; padding: 22px 26px; border: 1px solid rgba(255,255,255,.9); border-radius: 20px; background: rgba(255,255,255,.72); box-shadow: 0 14px 34px rgba(67,100,155,.14); }
     .page-init-loading__orbit { width: 30px; height: 30px; border: 3px solid rgba(75,124,255,.16); border-top-color: #4b7cff; border-radius: 50%; animation: page-init-spin .8s linear infinite; }
     .page-init-loading__panel strong { font-size: 14px; line-height: 1.4; }.page-init-loading__panel span:last-child { color: #8292ab; font-size: 11px; }
@@ -1472,29 +1473,22 @@
       overflow-anchor: none;
       overscroll-behavior-y: contain;
       overscroll-behavior-x: none;
-      padding-top: 8px;
-      padding-right: 2px;
-      padding-bottom: 12px;
+      /* 取消双重翻转后保持原来的可见边距。 */
+      padding: 12px 0 8px 2px;
       scrollbar-width: none;
-      scroll-behavior: smooth;
-      touch-action: pan-y;
-      /* Use a 2D flip so backdrop-filter keeps a stable compositing layer on mobile. */
-      transform: rotate(180deg);
-    }
-
-    .chat-scroll-viewport.history-mode {
       scroll-behavior: auto;
+      touch-action: pan-y;
     }
 
     .chat-scroll-viewport::-webkit-scrollbar { display: none; }
 
     .chat-list {
+      position: relative;
       display: grid;
       grid-auto-rows: max-content;
       align-content: start;
       gap: 12px;
       min-height: 100%;
-      transform: rotate(-180deg);
     }
 
     /* 每次新提问形成一个独立问答页：短答案也至少占满当前聊天视口，
@@ -1519,12 +1513,10 @@
 
     @keyframes qa-turn-fill-in {
       from {
-        min-height: calc(var(--qa-turn-viewport-height, 420px) * .58);
         opacity: .24;
         transform: translateY(22px) scale(.992);
       }
       to {
-        min-height: var(--qa-turn-viewport-height, 420px);
         opacity: 1;
         transform: translateY(0) scale(1);
       }
@@ -1672,6 +1664,16 @@
       isolation: isolate;
       -webkit-backface-visibility: hidden;
       backface-visibility: hidden;
+    }
+
+    /* 人工消息保持相同尺寸和浅色背景，避免在滚动层上叠加滤镜。 */
+    .message.human-agent .bubble {
+      background: #f8fbff;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      -webkit-backface-visibility: visible;
+      backface-visibility: visible;
+      isolation: auto;
     }
 
     .ai .bubble.streaming::after {
@@ -3363,6 +3365,21 @@
         height: 100dvh;
       }
     }
+
+    .board.keyboard-open,
+    .board.keyboard-open .phone,
+    .board.keyboard-open .screen-shell {
+      height: var(--keyboard-height);
+      min-height: 0;
+    }
+
+    .board.keyboard-open {
+      position: fixed;
+      top: var(--keyboard-top);
+    }
+
+    .keyboard-open .screen[data-panel="entry"] .hero,
+    .keyboard-open .screen[data-panel="entry"] .ask-panel { display: none; }
 </style>
 
 <script setup lang="ts">
@@ -3416,6 +3433,8 @@ const MAIN_QA_GKH_CONFIG = Object.freeze({
   language: "zh"
 });
 
+let disposeChatViewport = () => {};
+
 onMounted(() => {
   window.lucide = {
     createIcons: (options: Parameters<typeof createIcons>[0]) => createIcons({ ...options, icons }),
@@ -3465,8 +3484,9 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     const topMenuToggleText = document.querySelector("#topMenuToggleText");
     const pageInitLoading = document.querySelector("#pageInitLoading");
     function finishPageInitialization() {
-      pageInitLoading?.classList.add("is-hidden");
-      pageInitLoading?.setAttribute("aria-hidden", "true");
+      if (!pageInitLoading || pageInitLoading.classList.contains("is-hidden")) return;
+      pageInitLoading.classList.add("is-hidden");
+      pageInitLoading.setAttribute("aria-hidden", "true");
     }
     const IMAGE_PREVIEW_MIN_SCALE = 1;
     const IMAGE_PREVIEW_MAX_SCALE = 4;
@@ -4156,6 +4176,9 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
           console.info("kefu login response", packet);
           window.clearTimeout(this.loginTimer);
           if (packet.success && packet.conversationId) serviceState.conversationId = packet.conversationId;
+          if (this.loginResolve && packet.success !== false && serviceState.humanActive) {
+            void syncMissingAgentMessages("socket-login");
+          }
           if (this.loginResolve) this.loginResolve(packet);
           this.loginResolve = null;
           this.loginReject = null;
@@ -4554,8 +4577,17 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       }
     }
 
+    let iconsPending = false;
     function iconRefresh() {
-      if (window.lucide) window.lucide.createIcons({ attrs: { "stroke-width": 2.2 } });
+      if (iconsPending) return;
+      iconsPending = true;
+      void nextTick(() => {
+        iconsPending = false;
+        if (!document.querySelector("i[data-lucide]")) return;
+        window.lucide.createIcons({ attrs: { "stroke-width": 2.2 } });
+        // Lucide 会把占位属性复制到 SVG，移除后下次刷新只处理新增图标。
+        document.querySelectorAll("svg[data-lucide]").forEach(svg => svg.removeAttribute("data-lucide"));
+      });
     }
 
     function updateSendButtonState() {
@@ -4609,9 +4641,9 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       clearRobotHintTimer();
       serviceState.robotHintTimer = window.setTimeout(() => {
         if (!serviceState.humanActive && !serviceState.queued) {
-          appendSystem("仍需帮助？点击“帮助”转人工客服");
-          // 机器人问答的闲置提示不能打断用户浏览历史消息。这里仅追加提示，
-          // 不再把翻转滚动容器重置到视觉底部；实时答案流的跟随逻辑单独处理。
+          const timeline = chatTimelineRef.value;
+          if (!timeline || timeline.entries.some(entry => entry.key === "idle-hint")) return;
+          appendTimelineHtml(systemMessageHtml("仍需帮助？点击“帮助”转人工客服"), "idle-hint");
         }
       }, 90 * 1000);
     }
@@ -6021,11 +6053,11 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       iconRefresh();
     }
 
-    function humanAgentBubbleHtml(innerHtml, time = formatClock(), agentOverride = serviceState.currentAgent) {
+    function humanAgentBubbleHtml(innerHtml, time = formatClock(), agentOverride = serviceState.currentAgent, messageId = "") {
       const agent = agentOverride || { nickname: "人工客服" };
       const avatar = agent.avatar || mascotUpperbody;
       return `
-        <div class="message ai">
+        <div class="message ai human-agent" data-agent-message-id="${escapeHtml(String(messageId))}">
           <div class="msg-avatar"><img src="${escapeHtml(avatar)}" alt="${escapeHtml(formatAgentDisplay(agent))}"></div>
           <div class="msg-body">
             <div class="msg-meta"><span>${escapeHtml(formatAgentDisplay(agent))}</span><span>${time}</span></div>
@@ -6035,17 +6067,18 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       `;
     }
 
-    function humanAgentMessageHtml(text, time = formatClock(), agentOverride = serviceState.currentAgent) {
-      return humanAgentBubbleHtml(`<div class="bubble">${escapeHtml(decodeKefuEmoji(text))}</div>`, time, agentOverride);
+    function humanAgentMessageHtml(text, time = formatClock(), agentOverride = serviceState.currentAgent, messageId = "") {
+      return humanAgentBubbleHtml(`<div class="bubble">${escapeHtml(decodeKefuEmoji(text))}</div>`, time, agentOverride, messageId);
     }
 
-    function humanAgentImageMessageHtml(url, time = formatClock(), agentOverride = serviceState.currentAgent) {
-      return humanAgentBubbleHtml(`<div class="bubble"><img class="chat-image" src="${escapeHtml(url)}" alt="客服发送的图片"></div>`, time, agentOverride);
+    function humanAgentImageMessageHtml(url, time = formatClock(), agentOverride = serviceState.currentAgent, messageId = "") {
+      return humanAgentBubbleHtml(`<div class="bubble"><img class="chat-image" src="${escapeHtml(url)}" alt="客服发送的图片"></div>`, time, agentOverride, messageId);
     }
 
-    function appendHumanAgentMessage(text, time = formatClock(), agentOverride = serviceState.currentAgent) {
+    function appendHumanAgentMessage(text, time = formatClock(), agentOverride = serviceState.currentAgent, messageId = "") {
       clearAgentReplyWatcher();
-      const node = appendTimelineHtml(humanAgentMessageHtml(text, time, agentOverride));
+      const node = appendTimelineHtml(humanAgentMessageHtml(text, time, agentOverride, messageId),
+        messageId ? "live:human:id:" + messageId : undefined);
       iconRefresh();
       return node;
     }
@@ -6472,7 +6505,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       let removed = false;
       const render = (streaming) => {
         const currentHost = document.getElementById(id);
-        const shouldFollowLatest = streamingAutoFollowEnabled && chatScrollViewport.scrollTop <= 24;
+        const shouldFollowLatest = streamingAutoFollowEnabled && isChatAtBottom();
         if (currentHost) {
           unmountMainQaRouteMaps(currentHost);
           unmountMainQaAnswerCards(currentHost);
@@ -6762,38 +6795,86 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       });
     }
 
+    let followBottom = true;
+    function isChatAtBottom(threshold = 24) {
+      return chatScrollViewport.scrollHeight - chatScrollViewport.clientHeight - chatScrollViewport.scrollTop <= threshold;
+    }
+
     function setChatScrollTop(top, options = {}) {
-      if (!chatList) return;
-      const nextTop = Math.max(0, Number(top) || 0);
-      const previousBehavior = chatScrollViewport.style.scrollBehavior;
-      if (options.smooth) {
-        chatScrollViewport.style.scrollBehavior = "smooth";
-        chatScrollViewport.scrollTop = nextTop;
-        window.setTimeout(() => {
-          if (chatScrollViewport.style.scrollBehavior === "smooth") {
-            chatScrollViewport.style.scrollBehavior = previousBehavior;
-          }
-        }, 360);
-        return;
+      followBottom = false;
+      const target = Math.max(0, top);
+      if (options.smooth && chatScrollViewport.scrollTo) {
+        chatScrollViewport.scrollTo({ top: target, behavior: "smooth" });
+      } else {
+        chatScrollViewport.scrollTop = target;
       }
-      chatScrollViewport.style.scrollBehavior = "auto";
-      chatScrollViewport.scrollTop = nextTop;
-      window.requestAnimationFrame(() => {
-        chatScrollViewport.scrollTop = nextTop;
-        chatScrollViewport.style.scrollBehavior = previousBehavior;
-      });
+    }
+
+    function alignChatBottom() {
+      if (!isChatAtBottom(1)) chatScrollViewport.scrollTop = chatScrollViewport.scrollHeight;
     }
 
     function scrollChatBottom() {
-      if (!chatList) return;
-      // The visual bottom is deliberately mapped to the native scroll origin.
-      // New messages and late-loading images therefore remain visible at 0.
-      chatScrollViewport.scrollTop = 0;
+      followBottom = true;
+      void nextTick(() => { if (followBottom) alignChatBottom(); });
     }
 
-    function isChatAtVisualTop(threshold = 24) {
-      const maxScrollTop = Math.max(0, chatScrollViewport.scrollHeight - chatScrollViewport.clientHeight);
-      return maxScrollTop - chatScrollViewport.scrollTop <= threshold;
+    // 翻页或后台补入历史时，保持第一条可见消息在屏幕上的相对位置。
+    function captureChatPosition() {
+      if (followBottom && isChatAtBottom()) return alignChatBottom;
+      const top = chatScrollViewport.getBoundingClientRect().top;
+      const anchor = [...chatList.children].find(node => node.getBoundingClientRect().bottom > top);
+      const offset = anchor?.getBoundingClientRect().top;
+      const previous = chatScrollViewport.scrollTop;
+      return () => {
+        if (anchor?.isConnected) {
+          chatScrollViewport.scrollTop += anchor.getBoundingClientRect().top - offset;
+        } else {
+          chatScrollViewport.scrollTop = previous;
+        }
+      };
+    }
+
+    function installChatViewport() {
+      const board = chatScrollViewport.closest(".board");
+      const viewport = window.visualViewport;
+      let restingHeight = viewport?.height || window.innerHeight;
+      let lastLayout = "";
+      const syncKeyboard = () => {
+        const height = viewport?.height || window.innerHeight;
+        const focused = document.activeElement === chatInput;
+        if (!focused && height >= window.innerHeight - 60) restingHeight = height;
+        const open = focused && Math.abs((viewport?.scale || 1) - 1) < 0.05 &&
+          Math.max(restingHeight, window.innerHeight) - height > 80;
+        const layout = [window.innerWidth, window.innerHeight, open, open ? height : 0, open ? viewport?.offsetTop : 0].join(":");
+        if (lastLayout === layout) return;
+        lastLayout = layout;
+        board.classList.toggle("keyboard-open", open);
+        if (open) {
+          board.style.setProperty("--keyboard-height", height + "px");
+          board.style.setProperty("--keyboard-top", (viewport?.offsetTop || 0) + "px");
+        }
+        updateQaTurnViewportHeight();
+        if (followBottom) alignChatBottom();
+      };
+      const trackScroll = () => {
+        followBottom = isChatAtBottom() && !(chatState.aiStreaming && !streamingAutoFollowEnabled);
+      };
+      const realign = () => { if (followBottom) alignChatBottom(); };
+      const observer = typeof ResizeObserver === "function" ? new ResizeObserver(realign) : null;
+      observer?.observe(chatList);
+      observer?.observe(chatScrollViewport);
+      chatList.addEventListener("load", realign, true);
+      chatScrollViewport.addEventListener("scroll", trackScroll, { passive: true });
+      const events = [[viewport, "resize"], [viewport, "scroll"], [window, "resize"],
+        [window, "pageshow"], [chatInput, "focus"], [chatInput, "blur"]];
+      events.forEach(([target, type]) => target?.addEventListener(type, syncKeyboard));
+      disposeChatViewport = () => {
+        observer?.disconnect();
+        chatList.removeEventListener("load", realign, true);
+        chatScrollViewport.removeEventListener("scroll", trackScroll);
+        events.forEach(([target, type]) => target?.removeEventListener(type, syncKeyboard));
+      };
     }
 
     function activateChatReadingMode() {
@@ -6861,10 +6942,8 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       if (!turnKey) return;
       const turn = chatList.querySelector(`[data-qa-turn="${CSS.escape(turnKey)}"]`);
       if (!turn) return;
-      const chatRect = chatScrollViewport.getBoundingClientRect();
-      const turnRect = turn.getBoundingClientRect();
-      const offsetTop = turnRect.top - chatRect.top;
-      setChatScrollTop(chatScrollViewport.scrollTop - offsetTop + 8, options);
+      // 使用布局坐标，避免把入场动画的 translateY 算进滚动距离。
+      setChatScrollTop(turn.offsetTop, options);
     }
 
     function presentQaTurn(turnKey) {
@@ -6889,12 +6968,12 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         const offsetBottom = messageRect.bottom - chatRect.bottom;
 
         if (offsetTop < 12) {
-          setChatScrollTop(currentTop - offsetTop + 12);
+          setChatScrollTop(currentTop + offsetTop - 12);
           return;
         }
 
         if (offsetBottom > -12) {
-          setChatScrollTop(currentTop - offsetBottom - 12);
+          setChatScrollTop(currentTop + offsetBottom + 12);
         }
       });
     }
@@ -7862,7 +7941,6 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       chatState.aiHistoryHasMore = Boolean(pagination.hasMore);
       chatState.aiHistoryCursor = pagination.cursor || "";
       chatState.aiHistorySeenConversationIds = new Set(pagination.seenConversationIds || []);
-      mergeUnifiedHistoryMessages(messages);
       updateHistoryToggleText();
     }
 
@@ -7900,8 +7978,8 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         else html = userMessageHtml(String(message.content || ""), time);
       } else if (message.role === "agent") {
         html = message.type === "image"
-          ? humanAgentImageMessageHtml(String(message.content || ""), time, message.agent)
-          : humanAgentMessageHtml(String(message.content || ""), time, message.agent);
+          ? humanAgentImageMessageHtml(String(message.content || ""), time, message.agent, message.messageId)
+          : humanAgentMessageHtml(String(message.content || ""), time, message.agent, message.messageId);
       } else {
         html = message.type === "html"
           ? aiMessageHtml(String(message.content || ""), time)
@@ -7950,8 +8028,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     }
 
     function renderUnifiedHistoryTimeline({ preserveScroll = true } = {}) {
-      const beforeTop = chatScrollViewport.scrollTop;
-      const wasAtBottom = beforeTop < 32;
+      const restorePosition = preserveScroll ? captureChatPosition() : alignChatBottom;
       if (chatState.unifiedHistoryMessages.length) {
         chatTimelineRef.value?.replace(unifiedHistoryTimelineEntries());
       } else {
@@ -7969,7 +8046,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         // 历史消息中的行程可能早已采纳。列表更新后立即恢复按钮状态。
         mountMainQaAnswerCards(chatList, { skipItineraryStatus: true });
         void syncMainQaItineraryCollectStatus(chatList);
-        if (preserveScroll) chatScrollViewport.scrollTop = wasAtBottom ? 0 : beforeTop;
+        restorePosition();
         imageDebug("聊天列表历史重绘完成", {
           messages: chatState.unifiedHistoryMessages.length,
           pendingImages: serviceState.pendingImageUploads.size,
@@ -7979,20 +8056,33 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       });
     }
 
-    function reconcileUnifiedHistoryTimeline({ preserveScroll = true } = {}) {
+    function reconcileUnifiedHistoryTimeline({ preserveScroll = true, background = null } = {}) {
       if (!chatState.unifiedHistoryMessages.length) {
         renderUnifiedHistoryTimeline({ preserveScroll });
         return;
       }
 
-      const beforeTop = chatScrollViewport.scrollTop;
-      const wasAtBottom = beforeTop < 32;
+      const restorePosition = preserveScroll ? captureChatPosition() : alignChatBottom;
       const existingMessageKeys = new Set(
         [...chatList.querySelectorAll(":scope > [data-unified-message-key]")]
           .map((node) => node.dataset.unifiedMessageKey)
       );
       const newMessageNodes = [];
-      chatTimelineRef.value?.replace(unifiedHistoryTimelineEntries());
+      if (background) {
+        // 后到的历史只更新历史区，保留实时气泡、上传预览、排队卡和正在流式生成的问答。
+        const timeline = chatTimelineRef.value;
+        if (!timeline) return;
+        const live = timeline.entries.filter(entry => !/^(message|transition|date):/.test(entry.key));
+        const keys = new Set(background.map(message => message.key || unifiedHistoryMessageKey(message)));
+        // Vue 可能尚未提交同一轮微任务中先到的另一批历史，以响应式列表为准。
+        for (const entry of timeline.entries) {
+          if (entry.key.startsWith("message:")) keys.add(entry.key.slice("message:".length));
+        }
+        const history = chatState.unifiedHistoryMessages.filter(message => keys.has(message.key));
+        timeline.replace([...unifiedHistoryTimelineEntries(history), ...live]);
+      } else {
+        chatTimelineRef.value?.replace(unifiedHistoryTimelineEntries());
+      }
       void nextTick(() => {
         chatList.querySelectorAll(":scope > [data-unified-message-key]").forEach((node) => {
           if (!existingMessageKeys.has(node.dataset.unifiedMessageKey)) newMessageNodes.push(node);
@@ -8009,7 +8099,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
           mountMainQaAnswerCards(node, { skipItineraryStatus: true });
           void syncMainQaItineraryCollectStatus(node);
         });
-        if (preserveScroll) chatScrollViewport.scrollTop = wasAtBottom ? 0 : beforeTop;
+        restorePosition();
         imageDebug("聊天历史增量更新完成", {
           total: chatState.unifiedHistoryMessages.length,
           added: newMessageNodes.length,
@@ -8058,10 +8148,12 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       chatState.humanHistoryPendingConversations = (conversations || [])
         .filter((item) => item?.toUser?.id > 0 && item.id !== activeConversation.id)
         .sort((a, b) => getConversationSortTime(b) - getConversationSortTime(a));
-      messages.forEach((message) => {
-        if (message?.id || message?.id === 0) serviceState.seenMessageIds.add(String(message.id));
-      });
-      mergeUnifiedHistoryMessages(normalizeHumanHistoryMessages(messages, activeConversation));
+      const history = normalizeHumanHistoryMessages(messages, activeConversation);
+      mergeUnifiedHistoryMessages(history);
+      renderUnifiedHistoryTimeline({ preserveScroll: false });
+      scrollChatBottom();
+      traceAgentRender("active", history);
+      void nextTick(finishPageInitialization);
       updateHistoryToggleText();
     }
 
@@ -8237,7 +8329,6 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       historyWrap.classList.add("loading");
       chatTimelineRef.value?.remove("history-loading-status");
       prependTimelineHtml(historyInlineStatusHtml("正在加载更早消息", true), "history-loading-status");
-      const beforeTop = chatScrollViewport.scrollTop;
       const tasks = [];
       if (hasMoreHumanHistory()) tasks.push(loadOlderHumanHistoryMessages({ ...options, force: true }));
       if (chatState.aiHistoryHasMore) tasks.push(loadOlderAiHistoryMessages());
@@ -8247,7 +8338,6 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
           if (result.status === "fulfilled") mergeUnifiedHistoryMessages(result.value || []);
         });
         reconcileUnifiedHistoryTimeline();
-        chatScrollViewport.scrollTop = beforeTop;
       } finally {
         chatTimelineRef.value?.remove("history-loading-status");
         chatState.historyLoading = false;
@@ -8267,7 +8357,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       setScreen("entry");
       closeEmojiPanel();
       closeUploadModal();
-      chatScrollViewport.classList.add("history-mode");
+
       chatState.historyActivated = true;
       chatState.historyArmedAt = 0;
       updateHistoryToggleText();
@@ -8406,21 +8496,25 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     }
 
     async function loadUnifiedRecentHistory(kefuConversations = []) {
-      const [aiResult, humanResult] = await Promise.allSettled([
-        loadRecentConversations(),
-        currentUser.kefuReady ? loadRecentHumanHistory(kefuConversations) : Promise.resolve([])
+      const activeId = chatState.humanHistoryCurrentConversation?.id;
+      const remaining = kefuConversations.filter(item => item.id !== activeId);
+      const showHistory = (messages) => {
+        if (!messages.length) return;
+        mergeUnifiedHistoryMessages(messages);
+        reconcileUnifiedHistoryTimeline({ background: messages });
+        updateHistoryToggleText();
+        void nextTick(finishPageInitialization);
+      };
+      const [ai, human] = await Promise.allSettled([
+        loadRecentConversations().then(showHistory),
+        loadRecentHumanHistory(remaining).then(messages => {
+          showHistory(messages);
+          traceAgentRender("history", messages);
+        })
       ]);
-      if (aiResult.status === "fulfilled") mergeUnifiedHistoryMessages(aiResult.value || []);
-      else chatState.historyLoadErrors.ai = aiResult.reason?.message || "AI 历史加载失败";
-      if (humanResult.status === "fulfilled") {
-        mergeUnifiedHistoryMessages(humanResult.value || []);
-        chatState.historyLoadErrors.human = "";
-      } else {
-        chatState.historyLoadErrors.human = humanResult.reason?.message || "人工历史加载失败";
-      }
-      renderUnifiedHistoryTimeline();
+      if (ai.status === "rejected") chatState.historyLoadErrors.ai = ai.reason?.message || "AI 历史加载失败";
+      if (human.status === "rejected") chatState.historyLoadErrors.human = human.reason?.message || "人工历史加载失败";
       updateHistoryToggleText();
-      scrollChatBottom();
     }
 
     function normalizeChannelUserId(value) {
@@ -8538,15 +8632,15 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         conversationId: activeConversation.id,
         lessMessageId: 0
       };
-      const messages = await api.queryKefuMessages(historyPayload);
-      setHumanHistoryContext(conversations, activeConversation, messages);
+      try {
+        const messages = await api.queryKefuMessages(historyPayload);
+        setHumanHistoryContext(conversations, activeConversation, messages);
+      } catch (error) {
+        // 首次历史查询失败也要建立实时连接，后续历史查询仍可补回消息。
+        console.warn("active history failed", error);
+      }
       if (isWorkingTime()) {
-        kefuSocket.login().then(() => {
-          return api.queryKefuMessages(historyPayload).then((latestMessages) => {
-            setHumanHistoryContext(conversations, activeConversation, latestMessages);
-            mergeUnifiedHistoryMessages(normalizeHumanHistoryMessages(latestMessages, activeConversation));
-          });
-        }).catch((error) => console.warn("restore kefu ws failed", error));
+        kefuSocket.login().catch((error) => console.warn("restore kefu ws failed", error));
       }
       return conversations;
     }
@@ -8884,7 +8978,11 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
 
     function isOwnMessageEcho(packet) {
       const key = `${currentUser.visitorId}|${packet.type}|${packet.content}`;
-      return String(packet.fromUserId ?? "") === String(currentUser.visitorId) || serviceState.optimisticMessageKeys.has(key);
+      // 明确来自客服的同文回复不能被访客的乐观发送记录误判为回声。
+      if (packet.fromUserId != null && packet.fromUserId !== "") {
+        return String(packet.fromUserId) === String(currentUser.visitorId);
+      }
+      return serviceState.optimisticMessageKeys.has(key);
     }
 
     function registerUnifiedRealtimeMessage(message = {}) {
@@ -8901,8 +8999,9 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
 
     function handleKefuMessagePacket(rawPacket = {}) {
       const packet = normalizeKefuPacket(rawPacket);
-      if (packet.id && serviceState.seenMessageIds.has(String(packet.id))) return;
-      if (packet.id) serviceState.seenMessageIds.add(String(packet.id));
+      if (packet.id && (packet.queueExpired || packet.transferType || packet.type === 10001 || packet.status === -1)) {
+        if (trackSeenKefuMessage(packet.id)) return;
+      }
 
       if (packet.queueExpired) {
         handleQueueExpired();
@@ -8940,6 +9039,9 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       }
       if (packet.type === 99 || !packet.content) return;
       if (isOwnMessageEcho(packet)) return;
+      const messageId = packet.messageId || packet.id;
+      if (messageId && chatState.unifiedHistoryKeys.has("human:id:" + messageId)) return;
+      imageDebug("人工消息接收", { messageId, type: packet.type, conversationId: packet.conversationId });
       registerUnifiedRealtimeMessage({
         source: "human",
         role: packet.type === 3 ? "system" : "agent",
@@ -8956,8 +9058,12 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         },
         raw: packet
       });
+      if (packet.type !== 3) {
+        traceAgentRender("socket", [{ role: "agent", messageId }]);
+        if (serviceState.humanActive) void nextTick(finishPageInitialization);
+      }
       if (packet.type === 3) {
-        appendSystem(packet.content);
+        appendTimelineHtml(systemMessageHtml(packet.content), messageId ? "live:human:id:" + messageId : undefined);
         scrollChatBottom();
         return;
       }
@@ -8971,13 +9077,13 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
             username: packet.fromUserUserName || packet.fromUserUsername || packet.fromUserAgentNo || packet.fromUserWorkNo,
             nickname: packet.fromUserNickName || "人工客服",
             avatar: packet.fromUserAvatar || ""
-          }
-        ));
+          }, messageId
+        ), messageId ? "live:human:id:" + messageId : undefined);
         iconRefresh();
         scrollChatBottom();
         return;
       }
-      appendHumanAgentMessage(decodeKefuEmoji(packet.content), packet.createTime ? formatClock(new Date(packet.createTime)) : formatClock());
+      appendHumanAgentMessage(decodeKefuEmoji(packet.content), packet.createTime ? formatClock(new Date(packet.createTime)) : formatClock(), serviceState.currentAgent, messageId);
       scrollChatBottom();
     }
 
@@ -9352,26 +9458,81 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
       submitQuestion(value);
     }
 
-    async function restoreActiveChatToLatest() {
-      if (!serviceState.humanActive || !serviceState.conversationId || !serviceState.currentAgent?.id) return;
-      setScreen("entry");
+    // 诊断仅保留 ID、尺寸和交集，不记录消息正文、图片地址或会员信息。
+    function traceAgentRender(source, messages) {
+      const agents = messages.filter(message => message.role === "agent");
+      if (!agents.length) return;
+      const messageId = agents[agents.length - 1].messageId;
+      void nextTick(() => requestAnimationFrame(() => {
+        if (!chatList.isConnected) return;
+        const bubble = messageId
+          ? chatList.querySelector(`[data-agent-message-id="${CSS.escape(String(messageId))}"] .bubble`)
+          : [...chatList.querySelectorAll(".human-agent .bubble")].pop();
+        const rect = bubble?.getBoundingClientRect();
+        const viewport = chatScrollViewport.getBoundingClientRect();
+        imageDebug("人工消息渲染", {
+          source, messageId, count: agents.length, mounted: Boolean(bubble),
+          width: rect?.width || 0, height: rect?.height || 0,
+          viewportHeight: viewport.height, scrollTop: chatScrollViewport.scrollTop,
+          visibleHeight: rect ? Math.max(0, Math.min(rect.bottom, viewport.bottom) - Math.max(rect.top, viewport.top)) : 0
+        });
+      }));
+    }
+
+    async function syncMissingAgentMessages(source) {
+      const { conversationId, currentAgent } = serviceState;
+      if (!serviceState.humanActive || !conversationId || !currentAgent?.id) return;
       try {
         const messages = await api.queryKefuMessages({
-          userId: currentUser.visitorId,
-          contactUserId: serviceState.currentAgent.id,
-          conversationId: serviceState.conversationId,
-          lessMessageId: 0
+          userId: currentUser.visitorId, contactUserId: currentAgent.id, conversationId, lessMessageId: 0
         });
-        mergeUnifiedHistoryMessages(normalizeHumanHistoryMessages(messages, {
-          id: serviceState.conversationId,
-          toUser: serviceState.currentAgent
-        }));
-        renderUnifiedHistoryTimeline({ preserveScroll: false });
+        if (!serviceState.humanActive || serviceState.conversationId !== conversationId ||
+            serviceState.currentAgent?.id !== currentAgent.id) return;
+        const history = normalizeHumanHistoryMessages(messages, { id: conversationId });
+        const timeline = chatTimelineRef.value;
+        if (!timeline) return;
+        const entries = [...timeline.entries];
+        const positions = new Map(entries.map((entry, index) => [entry.key, index]));
+        const added = [];
+        // 同步期间可能已有更新的推送到达。按服务端顺序把漏掉的回复插到下一条已显示的消息前。
+        let index = entries.length;
+        for (const message of history.reverse()) {
+          if (Number(message.raw?.type) === 99) continue;
+          const key = unifiedHistoryMessageKey(message);
+          const liveKey = "live:" + key;
+          const historyKey = "message:" + key;
+          const existing = positions.get(liveKey) ?? positions.get(historyKey);
+          if (existing !== undefined) {
+            index = Math.min(index, existing);
+            continue;
+          }
+          if (message.role === "user") continue;
+          added.push(message);
+          positions.set(liveKey, index);
+          entries.splice(index, 0, { key: liveKey, html: renderUnifiedHistoryMessage(message) });
+        }
+        imageDebug("人工消息补查", { source, conversationId, received: history.length, added: added.length });
+        if (added.some(item => item.role === "agent")) clearAgentReplyWatcher();
+        if (added.length) {
+          added.reverse();
+          mergeUnifiedHistoryMessages(added);
+          timeline.replace(entries);
+          updateHistoryToggleText();
+          void nextTick(finishPageInitialization);
+          iconRefresh();
+          scrollChatBottom();
+          traceAgentRender(source, added);
+        }
       } catch (error) {
         console.warn("restore active chat messages failed", error);
-      } finally {
-        scrollChatBottom();
       }
+    }
+
+    async function restoreActiveChatToLatest() {
+      if (!serviceState.humanActive) return;
+      setScreen("entry");
+      await syncMissingAgentMessages("pageshow");
+      scrollChatBottom();
     }
 
     document.addEventListener("click", (event) => {
@@ -9722,7 +9883,6 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     });
 
     window.addEventListener("resize", () => {
-      updateQaTurnViewportHeight();
       if (!imagePreview?.classList.contains("open")) return;
       applyImagePreviewTransform(imagePreviewGesture);
     });
@@ -9788,6 +9948,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
     });
 
     (() => {
+      installChatViewport();
       updateTopUserInfo();
       renderOrders();
       initializeVisitorSession()
@@ -9798,7 +9959,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
         .then((kefuConversations) => loadUnifiedRecentHistory(kefuConversations || []))
         .catch((error) => console.warn("load unified recent history failed", error))
         // 无论登录或历史接口是否失败，页面都必须从加载态恢复，保留既有兜底首条消息。
-        .finally(() => window.requestAnimationFrame(finishPageInitialization));
+        .finally(() => nextTick(finishPageInitialization));
       renderRatingStars();
       updateSessionControls();
       if (!serviceState.humanActive && !serviceState.queued) startRobotHintTimer();
@@ -9818,6 +9979,7 @@ const KEFU_IMAGE_DEBUG_STORAGE_KEY = "kefu-image-debug-logs";
 });
 
 onBeforeUnmount(() => {
+  disposeChatViewport();
   document.body.classList.remove("human-chat-active");
 });
 </script>

@@ -111,3 +111,20 @@ window.postMessage({
 ## Ark Bot
 
 问答预测页当前通过本地代理路径 `/ark-api/api/v3/bots/chat/completions` 请求 Ark SSE。
+
+## 景区员工工作台
+
+默认部署路径下，下载页为 `/football/workbench/`，文档首页为 `/football/workbench/docs/`。文档中心通过 URL 的哈希部分定位文章和章节，可直接分享链接，无需在服务器上配置文章路由。
+
+### 数据来源
+
+- 下载页和更新日志直接读取共用生产发布目录的 `latest.yml` 和 `latest-mac.yml`，按清单中的路径匹配文件大小，版本和安装包 URL 不随前端发布。可用 `VITE_WORKBENCH_RELEASE_URL` 配置发布目录。
+- `scripts/workbench-data.mjs` 请求原站的 [文档全集](https://hclaw.ymtcloud.com/workbench-docs-center/llms-full.txt) 和 [MCP 侧栏](https://hclaw.ymtcloud.com/workbench-docs-center/mcp/)，提供原始 MCP 工具详情、接口参考、发布日志和通用说明。MCP 保留共用协议示例。对话和企业业务接口的登录凭据不会发到文档站。
+- 景区版操作指南从 `workbench/docs/content/` 的 Markdown 编辑稿读取。文章链接使用 `[安装](#/guide/02-安装)`。下载页功能链接、侧栏与推荐词由 `features/index.md` 生成，搜索索引由浏览器根据收到的标题和正文生成。它们介绍可用功能，不代表某个登录账号的实时权限。
+
+### 构建与运行
+
+- `npm run dev` 和 `npm run preview` 在文档目录提供 `catalog.json` 与 `features.json`。共用文档按请求刷新，缓存 60 秒。暂时连不上原站时使用上次成功同步的缓存并显示提示。首次同步需要访问原站。
+- `npm run test:docs` 校验标题、内部链接、章节锚点、MCP 目录与功能入口。运行 `npm run build` 或 `npm run build:test` 时会构建独立文档页并同步数据。仅构建文档可用 `npm run build:docs`。
+- 纯静态托管使用构建时同步的 JSON 文件。可单独执行 `npm run sync:docs` 并发布 `football/workbench/docs/` 下的两个 JSON 文件更新文档，无需重新编译页面。
+- 需要在线同步时，在项目根目录运行 `npm run serve:docs-data`，把文档目录的两个 JSON 请求反向代理至 `http://127.0.0.1:4186/catalog.json` 和 `http://127.0.0.1:4186/features.json`。监听端口由 `PORT` 指定。使用另一个数据服务时设置 `VITE_WORKBENCH_CATALOG_URL` 指向完整的 catalog.json 地址，features.json 放在同目录。

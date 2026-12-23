@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const distDir = path.resolve('football');
@@ -48,3 +48,8 @@ const nextHtml = [
 ].join('');
 
 await writeFile(htmlFile, nextHtml, 'utf8');
+
+// 静态部署时也支持直接访问和刷新工作台下载页。
+const workbenchDir = path.join(distDir, 'workbench');
+await mkdir(workbenchDir, { recursive: true });
+await writeFile(path.join(workbenchDir, 'index.html'), nextHtml.replace('<title>智能客服</title>', '<title>员工工作台（景区版）· 客户端下载</title>'), 'utf8');
